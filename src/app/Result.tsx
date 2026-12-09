@@ -134,7 +134,7 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
 
       <div className="result-world" ref={worldRef}>
         {home ? (
-          <HomeView ref={homeRef} params={result.portrait} seed={run.seed} design={home} startWalking={mode.kind === 'shared'} ariaLabel={`${caption ? `${caption}. ` : ''}A home built on land picked by play.`} />
+          <HomeView ref={homeRef} params={result.portrait} seed={run.seed} design={home} ariaLabel={`${caption ? `${caption}. ` : ''}A home built on land picked by play.`} />
         ) : <PocketWorld params={result.portrait} built={ALL_BUILT} size="full" style={FILL} labels interactive ariaLabel={`Pocket world. ${cards.map((c) => `${c.game} built ${c.part}: ${c.band ?? 'no result'}`).join('. ')}.`} />}
       </div>
 

@@ -1,7 +1,7 @@
 // The whole ~90 s flow: home -> notice + Say sliders -> 4 games, each
 // followed by a card where the world grows -> finish and share.
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Play, Eye } from '@phosphor-icons/react';
+import { ArrowRight, Eye, Play, SquaresFour } from '@phosphor-icons/react';
 import {
   ENGINE_VERSION, SAY_PROMPTS, portraitParams, sayVsPlayPartial, scoreBombSquad, scorePumpIt, scoreSplitPot, scoreStuckLock,
   type RunLog, type SayRatings, type Scores, type Trait,
@@ -99,6 +99,9 @@ export function Flow() {
           <button className="link" onClick={() => go({ kind: 'example' })}>
             <Eye weight="bold" size={18} aria-hidden /> See an example result
           </button>
+          <a className="link" href="?gallery">
+            <SquaresFour weight="bold" size={18} aria-hidden /> See every land, house and item
+          </a>
           <p className="small soft">For fun and reflection. Not a personality test or a diagnosis. No sign-up.</p>
         </div>
       </main>

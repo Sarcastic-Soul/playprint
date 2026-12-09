@@ -1,9 +1,8 @@
-// Renderer for the home builder and visit mode. It extends the Pocket World
+// Renderer for the home builder and the shared home view. It extends the Pocket World
 // stage (land, water, windmill, clouds, palette and camera easing) and adds:
 // - fine voxels (0.5 units) for the house, props and furniture,
 // - a roof that hides and walls that cut down when looking inside,
 // - cell highlights for placing things,
-// - a walking character,
 // - picking: screen point -> land cell or interior cell,
 // - its own pointer input: drag to turn, tap to pick, drag an item to move it.
 //
@@ -45,13 +44,7 @@ export interface BuiltScene {
   house: SceneHouse;
 }
 
-export interface CharacterPart {
-  name: string;
-  voxels: { x: number; y: number; z: number; role: Role }[];
-  pivot: { x: number; y: number; z: number };
-}
-
-export type View = 'land' | 'plot' | 'inside' | 'follow';
+export type View = 'land' | 'plot' | 'inside';
 
 export interface Pick {
   /** Land cell under the point. */
@@ -74,7 +67,6 @@ const FINE_CAP = 22000;
 const ROOF_CAP = 4000;
 const HL_CAP = 64;
 const ROLE_INDEX: Record<Role, number> = { ink: 0, umber: 1, clay: 2, honey: 3, cream: 4, sage: 5, moss: 6, sea: 7 };
-const WALK_SPEED = 3.2; // units per second
 
 export class HomeStage extends WorldStage {
   land: Land | null = null;
@@ -95,24 +87,12 @@ export class HomeStage extends WorldStage {
   private input: HomeInput = {};
   private hlRoles: number[] = [];
 
-  // character
-  private char = new THREE.Group();
-  private charParts: { mesh: THREE.InstancedMesh; roles: Uint8Array; g: THREE.Group; name: string }[] = [];
-  private charPos = new THREE.Vector3();
-  private path: THREE.Vector3[] = [];
-  private facing = 0;
-  private walkPh = 0;
-  private walking = false;
-  /** Called when the character reaches the end of its path. */
-  onArrive: (() => void) | null = null;
-
   constructor(canvas: HTMLCanvasElement, o: WorldStageOptions = {}) {
     super(canvas, { ...o, interactive: false, spin: false });
     this.fine = this.makeMesh(FINE_CAP, true);
     this.roofMesh = this.makeMesh(ROOF_CAP, true);
     this.hl = this.makeMesh(HL_CAP, false);
-    this.char.visible = false;
-    this.scene.add(this.fine, this.roofMesh, this.hl, this.char);
+    this.scene.add(this.fine, this.roofMesh, this.hl);
     this.bindInput();
     this.onPalette();
   }
@@ -196,69 +176,6 @@ export class HomeStage extends WorldStage {
     this.dirty = true;
   }
 
-  // ---- character
-
-  /** Build the character from parts (src/home/models/character.ts). Roles may already be resolved. */
-  setCharacter(parts: CharacterPart[]): void {
-    for (const p of this.charParts) {
-      p.mesh.dispose();
-      this.char.remove(p.g);
-    }
-    this.charParts = [];
-    for (const part of parts) {
-      const mesh = new THREE.InstancedMesh(BOX, lambert(), part.voxels.length);
-      mesh.castShadow = true;
-      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(part.voxels.length * 3), 3);
-      const roles = new Uint8Array(part.voxels.length);
-      const mat = new THREE.Matrix4();
-      part.voxels.forEach((v, i) => {
-        // voxel positions relative to the part pivot, centred on x and z of the model
-        mat.makeScale(FINE, FINE, FINE).setPosition((v.x - part.pivot.x + 0.5) * FINE, (v.y - part.pivot.y + 0.5) * FINE, (v.z - part.pivot.z + 0.5) * FINE);
-        mesh.setMatrixAt(i, mat);
-        roles[i] = ROLE_INDEX[v.role];
-      });
-      const g = new THREE.Group();
-      g.add(mesh);
-      this.char.add(g);
-      this.charParts.push({ mesh, roles, g, name: part.name });
-    }
-    this.layoutCharacter(parts);
-    this.onPalette();
-  }
-
-  /** Put the character somewhere (world units: x, z cell centre; y ground top). */
-  placeCharacter(x: number, y: number, z: number): void {
-    this.charPos.set(x, y, z);
-    this.path = [];
-    this.walking = false;
-    this.char.visible = true;
-    this.syncChar(0);
-    this.applyView();
-  }
-
-  hideCharacter(): void {
-    this.char.visible = false;
-    this.path = [];
-    this.walking = false;
-    this.animate = !this.still;
-    this.applyView();
-  }
-
-  /** Walk along points (world units), starting from where the character is. */
-  walk(points: { x: number; y: number; z: number }[]): void {
-    this.path = points.map((p) => new THREE.Vector3(p.x, p.y, p.z));
-    this.walking = this.path.length > 0;
-    this.animate = true;
-  }
-
-  get characterAt(): { x: number; y: number; z: number } {
-    return { x: this.charPos.x, y: this.charPos.y, z: this.charPos.z };
-  }
-
-  get isWalking(): boolean {
-    return this.walking;
-  }
-
   /** The land or floor cell under a point in CSS pixels of the canvas. */
   pickAt(cssX: number, cssY: number): Pick | null {
     if (!this.land) return null;
@@ -266,7 +183,7 @@ export class HomeStage extends WorldStage {
     this.ray.setFromCamera(this.ndc, this.cam);
     const { origin, direction } = this.ray.ray;
     const h = this.built?.house;
-    const insideView = this.view === 'inside' || (this.view === 'follow' && this.charInside());
+    const insideView = this.view === 'inside';
     if (h && insideView) {
       // against the house floor plane
       const t = (h.floorY - origin.y) / direction.y;
@@ -298,7 +215,6 @@ export class HomeStage extends WorldStage {
     this.fine.dispose();
     this.roofMesh.dispose();
     this.hl.dispose();
-    for (const p of this.charParts) p.mesh.dispose();
     super.dispose();
   }
 
@@ -320,7 +236,6 @@ export class HomeStage extends WorldStage {
     this.recolor(this.fine, this.fineRole, this.nFine);
     this.recolor(this.roofMesh, this.roofRole, this.nRoof);
     this.recolor(this.hl, this.hlRoles);
-    for (const p of this.charParts) this.recolor(p.mesh, p.roles);
   }
 
   private recolor(mesh: THREE.InstancedMesh, roles: ArrayLike<number>, n = roles.length): void {
@@ -337,14 +252,7 @@ export class HomeStage extends WorldStage {
   }
 
   private insideCut(): boolean {
-    return this.view === 'inside' || (this.view === 'follow' && this.charInside());
-  }
-
-  private charInside(): boolean {
-    const h = this.built?.house;
-    if (!h || !this.char.visible) return false;
-    const { x, z } = this.charPos;
-    return x >= h.x && x < h.x + h.w && z >= h.z && z < h.z + h.d;
+    return this.view === 'inside';
   }
 
   /** Write the fine voxels: body (cut in the inside view), items (selected one lifted), roof (hidden inside). */
@@ -420,14 +328,7 @@ export class HomeStage extends WorldStage {
       this.wantRad = Math.max(p.w, p.d) * 0.95 + 4;
       this.wantHalfY = 5;
       this.el = 0.62;
-    } else if (this.view === 'follow' && this.char.visible) {
-      this.wantX = this.charPos.x;
-      this.wantZ = this.charPos.z;
-      this.wantY = this.charPos.y + 1;
-      this.wantRad = 9;
-      this.wantHalfY = 3.5;
-      this.el = this.charInside() ? 0.95 : 0.62;
-    } else if (this.world) {
+        } else if (this.world) {
       // whole land, as framed by the base stage
       this.frameWorld(this.world);
       this.el = 0.55;
@@ -528,71 +429,5 @@ export class HomeStage extends WorldStage {
       cv.removeEventListener('pointercancel', onCancel);
       cv.removeEventListener('wheel', onWheel);
     });
-  }
-
-  /** Arrange part groups at their pivots so they can swing. */
-  private layoutCharacter(parts: CharacterPart[]): void {
-    // centre the model on x/z: find its width and depth
-    let maxX = 0, maxZ = 0;
-    for (const p of parts) for (const v of p.voxels) { maxX = Math.max(maxX, v.x + 1); maxZ = Math.max(maxZ, v.z + 1); }
-    parts.forEach((p, i) => {
-      const g = this.charParts[i].g;
-      g.position.set((p.pivot.x - maxX / 2) * FINE, p.pivot.y * FINE, (p.pivot.z - maxZ / 2) * FINE);
-    });
-  }
-
-  private syncChar(dt: number): void {
-    this.char.position.copy(this.charPos);
-    this.char.rotation.y = this.facing;
-    const swing = this.walking ? Math.sin(this.walkPh) * 0.6 : 0;
-    for (const p of this.charParts) {
-      if (p.name === 'legL' || p.name === 'armR') p.g.rotation.x = swing;
-      else if (p.name === 'legR' || p.name === 'armL') p.g.rotation.x = -swing;
-    }
-    if (dt > 0) this.dirty = true;
-  }
-
-  override update(t: number, dt: number): void {
-    void t;
-    super.update(t, dt);
-    if (this.walking && this.path.length) {
-      const target = this.path[0];
-      const dx = target.x - this.charPos.x;
-      const dz = target.z - this.charPos.z;
-      const dist = Math.hypot(dx, dz);
-      const step = WALK_SPEED * dt;
-      if (dist > 0.001) this.facing = Math.atan2(dx, dz);
-      if (dist <= step) {
-        this.charPos.copy(target);
-        this.path.shift();
-        if (!this.path.length) {
-          this.walking = false;
-          this.animate = !this.still;
-          this.onArrive?.();
-        }
-      } else {
-        this.charPos.x += (dx / dist) * step;
-        this.charPos.z += (dz / dist) * step;
-        // ease height toward the target so steps look like small hops
-        this.charPos.y += (target.y - this.charPos.y) * Math.min(1, dt * 12);
-      }
-      this.walkPh += dt * 11;
-      const wasInside = this.lastInside;
-      this.lastInside = this.charInside();
-      if (wasInside !== this.lastInside) this.writeBuilt();
-      if (this.view === 'follow') this.applyFollow();
-      this.syncChar(dt);
-    } else if (this.char.visible) {
-      this.syncChar(0);
-    }
-  }
-
-  private lastInside = false;
-
-  private applyFollow(): void {
-    this.wantX = this.charPos.x;
-    this.wantZ = this.charPos.z;
-    this.wantY = this.charPos.y + 1;
-    this.el = this.charInside() ? 0.95 : 0.62;
   }
 }

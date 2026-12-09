@@ -3,7 +3,6 @@
 // - where the house stands on the land,
 // - where items may go (outside on land cells, inside on interior cells),
 // - turning a design into fine voxels for HomeStage,
-// - walking paths for visitors,
 // - validateDesign() for the server.
 import type { Role } from '../pixel/palette';
 import { buildHouse, HOUSE_KITS, itemById } from './models';
@@ -233,85 +232,6 @@ export function itemAt(ctx: Ctx, where: Where, x: number, z: number): number {
 /** Land cell -> interior cell coordinates (for inside items). */
 export function toInterior(ctx: Ctx, x: number, z: number): { x: number; z: number } {
   return { x: x - ctx.hx - ctx.house.interior.x, z: z - ctx.hz - ctx.house.interior.z };
-}
-
-// ------------------------------------------------------------------ walking
-
-interface WalkCell {
-  y: number;
-  /** Cells where the usual step-height rule is skipped (the doorway and its steps). */
-  door: boolean;
-}
-
-/** Walkable cells for visitors: land, the doorway and the room. */
-export function walkGrid(ctx: Ctx): Map<string, WalkCell> {
-  const { land, house } = ctx;
-  const g = new Map<string, WalkCell>();
-  // only solid things block; rugs and paths are walked on
-  const blockedOut = takenCells(ctx, 'outside', -1, false);
-  const blockedIn = takenCells(ctx, 'inside', -1, false);
-  for (let x = -land.g; x < land.g; x++) {
-    for (let z = -land.g; z < land.g; z++) {
-      if (inHouse(ctx, x, z)) continue;
-      const h = groundAt(land, x, z);
-      if (h <= 0 || land.blocked[cellIndex(land, x, z)] || blockedOut.has(key(x, z))) continue;
-      g.set(key(x, z), { y: h, door: false });
-    }
-  }
-  const floor = ctx.gy + house.floorY * FINE;
-  for (let i = 0; i < house.interior.w; i++) {
-    for (let j = 0; j < house.interior.d; j++) {
-      const x = ctx.hx + house.interior.x + i;
-      const z = ctx.hz + house.interior.z + j;
-      if (!blockedIn.has(key(x, z))) g.set(key(x, z), { y: floor, door: false });
-    }
-  }
-  // doorway: from the inside door cell out to the outside door cell
-  const ix = ctx.hx + house.door.inside.x;
-  const iz = ctx.hz + house.door.inside.z;
-  const ox = ctx.hx + house.door.outside.x;
-  const oz = ctx.hz + house.door.outside.z;
-  g.set(key(ix, iz), { y: floor, door: true });
-  const outY = groundAt(land, ox, oz);
-  g.set(key(ox, oz), { y: outY, door: true });
-  const steps = Math.max(Math.abs(oz - iz), Math.abs(ox - ix));
-  for (let s = 1; s < steps; s++) {
-    const x = Math.round(ix + ((ox - ix) * s) / steps);
-    const z = Math.round(iz + ((oz - iz) * s) / steps);
-    g.set(key(x, z), { y: floor + ((outY - floor) * s) / steps, door: true });
-  }
-  return g;
-}
-
-/** Shortest walk between two cells (4 neighbours, steps up or down of at most 1 unit). World points at cell centres. */
-export function findPath(grid: Map<string, WalkCell>, from: { x: number; z: number }, to: { x: number; z: number }): { x: number; y: number; z: number }[] | null {
-  const start = key(from.x, from.z);
-  const goal = key(to.x, to.z);
-  if (!grid.has(start) || !grid.has(goal)) return null;
-  const prev = new Map<string, string>([[start, '']]);
-  const queue = [start];
-  for (let qi = 0; qi < queue.length; qi++) {
-    const k = queue[qi];
-    if (k === goal) break;
-    const [x, z] = k.split(',').map(Number);
-    const a = grid.get(k)!;
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nk = key(x + dx, z + dz);
-      if (prev.has(nk)) continue;
-      const b = grid.get(nk);
-      if (!b) continue;
-      if (!(a.door || b.door) && Math.abs(a.y - b.y) > 1.01) continue;
-      prev.set(nk, k);
-      queue.push(nk);
-    }
-  }
-  if (!prev.has(goal)) return null;
-  const out: { x: number; y: number; z: number }[] = [];
-  for (let k = goal; k; k = prev.get(k)!) {
-    const [x, z] = k.split(',').map(Number);
-    out.push({ x: x + 0.5, y: grid.get(k)!.y, z: z + 0.5 });
-  }
-  return out.reverse();
 }
 
 // ------------------------------------------------------------------ server check

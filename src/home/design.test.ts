@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PortraitParams } from '../engine/profile';
 import { suggestBiomes } from './biomes';
-import { canPlace, defaultDesign, doorFront, findPath, findSpot, groundAt, itemAt, itemVoxels, makeCtx, toScene, turnVoxels, validateDesign, walkGrid } from './design';
+import { canPlace, defaultDesign, doorFront, findSpot, groundAt, itemAt, itemVoxels, makeCtx, toScene, turnVoxels, validateDesign } from './design';
 import { generateLand } from './land';
 import { FURNITURE, HOUSE_KITS, PROPS, itemById } from './models';
 import type { BiomeId, HomeDesign } from './types';
@@ -75,21 +75,14 @@ describe('home design rules', () => {
     expect(itemAt(ctx1, 'outside', a.x, a.z)).toBe(0);
   });
 
-  it('the default design is valid and a visitor can walk from the spawn into the room', () => {
+  it('the default design is valid on every land, with starter things inside and out', () => {
     for (const biome of BIOMES) {
       const { land } = generateLand(P, biome, 'x');
       const d = defaultDesign(land);
       const res = validateDesign(JSON.parse(JSON.stringify(d)), [biome], () => land);
       expect(res).toEqual({ design: d });
-      const ctx = makeCtx(land, d);
-      const grid = walkGrid(ctx);
-      const room = ctx.house.interior;
-      let reached = false;
-      for (let i = 0; i < room.w && !reached; i++) for (let j = 0; j < room.d && !reached; j++) {
-        const path = findPath(grid, land.spawn, { x: ctx.hx + room.x + i, z: ctx.hz + room.z + j });
-        if (path) reached = true;
-      }
-      expect(reached, biome).toBe(true);
+      expect(d.outside.length, biome).toBeGreaterThanOrEqual(2);
+      expect(d.inside.length, biome).toBeGreaterThanOrEqual(2);
     }
   });
 
@@ -118,7 +111,7 @@ describe('home design rules', () => {
 });
 
 describe('rugs and paths', () => {
-  it('lets furniture stand on a rug, lifted by its height, and still blocks walking there', () => {
+  it('lets furniture stand on a rug, lifted by its height, and picks the furniture first', () => {
     const { land } = generateLand(P, 'meadow', 'rug');
     const d = defaultDesign(land);
     d.inside = [{ id: 'rug', x: 1, z: 1, r: 0 }];
@@ -131,9 +124,6 @@ describe('rugs and paths', () => {
     const stoolY = Math.min(...itemVoxels(ctx2, 'inside', d.inside[1]).map((v) => v.y));
     expect(stoolY).toBe(rugY + itemById('rug')!.h);
     expect(itemAt(ctx2, 'inside', ...cellOfInterior(ctx2, 1, 1))).toBe(1);
-    const grid = walkGrid(ctx2);
-    const [cx, cz] = cellOfInterior(ctx2, 1, 1);
-    expect(grid.has(`${cx},${cz}`)).toBe(false);
   });
   it('does not put two rugs on the same cell', () => {
     const { land } = generateLand(P, 'meadow', 'rug');

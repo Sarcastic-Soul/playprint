@@ -1,8 +1,10 @@
 // Entry. `?dev=<name>` mounts a single dev preview from src/dev/<name>.tsx
 // (used while building each game or the world on its own). Otherwise the
-// main app flow.
+// main app flow. `?gallery` shows every land, house and item.
 import { lazy, Suspense, type ComponentType } from 'react';
 import { Flow } from './app/Flow';
+
+const Gallery = lazy(() => import('./app/Gallery'));
 
 const devModules = import.meta.glob<{ default: ComponentType }>('./dev/*.tsx');
 // Created once at module load, never during render.
@@ -27,5 +29,12 @@ function DevPreview({ name }: { name: string }) {
 export default function App() {
   const dev = new URLSearchParams(window.location.search).get('dev');
   if (dev) return <DevPreview name={dev} />;
+  if (new URLSearchParams(window.location.search).has('gallery')) {
+    return (
+      <Suspense fallback={null}>
+        <Gallery />
+      </Suspense>
+    );
+  }
   return <Flow />;
 }

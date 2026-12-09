@@ -1,5 +1,5 @@
 // Dev preview for the home builder models: /?dev=models
-// Flags: &view=houses|props|furniture|character  &page=0  &kit=cottage
+// Flags: &view=houses|props|furniture  &page=0  &kit=cottage
 //        &wall=cream &roof=clay &trim=umber  &az=0.62  &el=0.55  &px=3
 //        &noroof=1  &furnish=1 (houses only: a few pieces of furniture inside)
 //        &ground=sage|honey|cream|sea
@@ -9,7 +9,7 @@ import type { Role } from '../pixel/palette';
 import { BOX, PixelStage, addLights, lambert } from '../pixel/PixelStage';
 import { ROLES, makePalette, plainSky, type Palette } from '../pixel/palette';
 import { FINE, PICKABLE, type HouseKitId, type ItemModel, type ModelVoxel } from '../home/types';
-import { CHARACTER, FURNITURE, HOUSE_KITS, PROPS, buildHouse, itemById } from '../home/models';
+import { FURNITURE, HOUSE_KITS, PROPS, buildHouse, itemById } from '../home/models';
 
 // ------------------------------------------------------------------ scene data
 
@@ -107,7 +107,6 @@ function houseScene(o: Opts): Scene {
     if (o.roofOn) for (const v of h.roof) s.voxels.push({ x: ox + v.x * FINE, y: v.y * FINE, z: oz + v.z * FINE, role: v.role });
     grow(s, ox, oz, ox + h.cw, oz + h.cd, 12);
     // a visitor at the door for scale
-    putVoxels(s, CHARACTER.parts.flatMap((p) => p.voxels), 1, 1, ox + h.door.outside.x + 0.25, 0, oz + h.door.outside.z + 0.2, 0, 'clay');
     s.labels.push({ text: `${kit} ${h.cw}x${h.cd}, ${h.body.length}+${h.roof.length}`, x: ox + h.cw / 2, y: 0, z: oz + h.cd + 1.3 });
     if (o.furnish) {
       const fy = h.floorY * FINE;
@@ -146,17 +145,6 @@ function itemScene(items: ItemModel[], page: number): Scene {
     s.labels.push({ text: `${it.id} ${it.cw}x${it.cd} h${it.h} (${it.voxels.length})`, x: ox + it.cw / 2, y: it.h * FINE + 0.5, z: oz + it.cd / 2 });
   });
   s.maxX = Math.max(s.maxX, (perRow - 1) * pitch + 4);
-  addGround(s, 1);
-  return s;
-}
-
-function characterScene(): Scene {
-  const s = newScene();
-  const accents: Role[] = ['clay', 'sea', 'sage', 'honey'];
-  accents.forEach((a, i) => {
-    putVoxels(s, CHARACTER.parts.flatMap((p) => p.voxels), 2, 2, i * 3, 0, 0, 0, a);
-    grow(s, i * 3, 0, i * 3 + 2, 2, 3);
-  });
   addGround(s, 1);
   return s;
 }
@@ -326,7 +314,7 @@ class ModelsStage extends PixelStage {
 // ------------------------------------------------------------------ page
 
 const GROUNDS: Role[] = ['sage', 'honey', 'cream', 'sea'];
-const VIEWS = ['houses', 'props', 'furniture', 'character'] as const;
+const VIEWS = ['houses', 'props', 'furniture'] as const;
 type View = (typeof VIEWS)[number];
 
 function readQuery() {
@@ -406,7 +394,6 @@ export default function Dev() {
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
   const scene = useMemo(() => {
     if (view === 'houses') return houseScene({ kit: kit as HouseKitId, wall, roof, trim, roofOn, furnish });
-    if (view === 'character') return characterScene();
     return itemScene(list, Math.min(page, pages - 1));
   }, [view, kit, wall, roof, trim, roofOn, furnish, list, page, pages]);
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ROLES } from '../../pixel/palette';
 import { PICKABLE, type HouseKitId, type HouseSpec, type ItemModel } from '../types';
-import { CHARACTER, FURNITURE, HOUSE_KITS, ITEMS, PROPS, buildHouse, itemById } from './index';
+import { FURNITURE, HOUSE_KITS, ITEMS, PROPS, buildHouse, itemById } from './index';
 
 const ALL_ITEMS: ItemModel[] = [...PROPS, ...FURNITURE];
 const VALID_ITEM_ROLES = new Set<string>([...ROLES, 'accent']);
@@ -248,47 +248,5 @@ describe('house kits', () => {
     expect(b.roof.some((v) => v.role === 'honey')).toBe(true);
     expect(b.roof.some((v) => v.role === 'clay')).toBe(false);
     expect(b.body.some((v) => v.role === 'sage')).toBe(true);
-  });
-});
-
-describe('character', () => {
-  const names = ['head', 'body', 'armL', 'armR', 'legL', 'legR'];
-  it('has the six parts, once each', () => {
-    expect(CHARACTER.parts.map((p) => p.name).sort()).toEqual([...names].sort());
-  });
-
-  it('is 6 tall, small, and its parts do not overlap or leave the box', () => {
-    expect(CHARACTER.h).toBe(6);
-    expect(CHARACTER.w).toBeGreaterThanOrEqual(4);
-    expect(CHARACTER.w).toBeLessThanOrEqual(5);
-    expect(CHARACTER.d).toBeGreaterThanOrEqual(2);
-    expect(CHARACTER.d).toBeLessThanOrEqual(3);
-    const seen = new Set<string>();
-    const roles = new Set<string>([...ROLES, 'accent']);
-    for (const p of CHARACTER.parts) {
-      expect(p.voxels.length).toBeGreaterThan(0);
-      for (const v of p.voxels) {
-        expect(v.x).toBeGreaterThanOrEqual(0);
-        expect(v.x).toBeLessThan(CHARACTER.w);
-        expect(v.y).toBeGreaterThanOrEqual(0);
-        expect(v.y).toBeLessThan(CHARACTER.h);
-        expect(v.z).toBeGreaterThanOrEqual(0);
-        expect(v.z).toBeLessThan(CHARACTER.d);
-        expect(roles.has(v.role)).toBe(true);
-        const k = `${v.x},${v.y},${v.z}`;
-        expect(seen.has(k), `overlap ${k}`).toBe(false);
-        seen.add(k);
-      }
-      expect(p.pivot.y).toBeGreaterThanOrEqual(0);
-      expect(p.pivot.y).toBeLessThanOrEqual(CHARACTER.h);
-    }
-    const maxY = Math.max(...CHARACTER.parts.flatMap((p) => p.voxels.map((v) => v.y)));
-    expect(maxY + 1).toBe(CHARACTER.h);
-  });
-
-  it('colors the shirt with the accent slot and has no other slots', () => {
-    const roles = CHARACTER.parts.flatMap((p) => p.voxels.map((v) => v.role));
-    expect(roles).toContain('accent');
-    for (const r of roles) expect(['wall', 'roof', 'trim']).not.toContain(r);
   });
 });

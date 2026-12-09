@@ -5,13 +5,14 @@ import * as THREE from 'three';
 import { BOX, PixelStage, addLights, lambert } from '../pixel/PixelStage';
 import { ROLES, plainSky, type Palette, type Role } from '../pixel/palette';
 import { BIOMES } from './biomes';
-import { FINE, type BiomeId, type ItemModel, type VoxelRole } from './types';
+import { buildHouse } from './models';
+import { FINE, type BiomeId, type HouseSpec, type ItemModel, type VoxelRole } from './types';
 
 const SIZE = 84;
-const CAP = 1200;
+const CAP = 2600;
 const cache = new Map<string, string>();
 const waiting = new Map<string, Array<(url: string) => void>>();
-const queue: { key: string; model: ItemModel; biome: BiomeId }[] = [];
+const queue: { key: string; model: ItemModel; biome: BiomeId; size: number }[] = [];
 let stage: ThumbStage | null = null;
 let busy = false;
 
@@ -100,6 +101,7 @@ function pump() {
       const job = queue.shift()!;
       let url = '';
       try {
+        stage.canvas.style.width = stage.canvas.style.height = `${job.size}px`;
         url = stage.render(job.model, job.biome);
       } catch {
         url = '';
@@ -113,24 +115,42 @@ function pump() {
   });
 }
 
-function request(model: ItemModel, biome: BiomeId, cb: (url: string) => void): void {
-  const key = `${biome}:${model.id}`;
+function request(model: ItemModel, biome: BiomeId, size: number, cb: (url: string) => void): void {
+  const key = `${biome}:${model.id}:${size}`;
   const hit = cache.get(key);
   if (hit !== undefined) return cb(hit);
   const list = waiting.get(key);
   if (list) return void list.push(cb);
   waiting.set(key, [cb]);
-  queue.push({ key, model, biome });
+  queue.push({ key, model, biome, size });
   pump();
 }
 
-export function Thumb({ model, biome }: { model: ItemModel; biome: BiomeId }) {
-  const key = `${biome}:${model.id}`;
+export function Thumb({ model, biome, size = SIZE }: { model: ItemModel; biome: BiomeId; size?: number }) {
+  const key = `${biome}:${model.id}:${size}`;
   const [src, setSrc] = useState(() => cache.get(key) ?? '');
   useEffect(() => {
     let live = true;
-    request(model, biome, (url) => { if (live) setSrc(url); });
+    request(model, biome, size, (url) => { if (live) setSrc(url); });
     return () => { live = false; };
-  }, [model, biome]);
-  return src ? <img className="thumb" src={src} alt="" width={SIZE} height={SIZE} /> : <span className="thumb" aria-hidden />;
+  }, [model, biome, size]);
+  return src ? <img className="thumb" src={src} alt="" width={size} height={size} /> : <span className="thumb" style={{ width: size, height: size }} aria-hidden />;
+}
+
+/** A whole house (body and roof) as a model, so it can use the same thumbnails. */
+export function houseModel(spec: HouseSpec): ItemModel {
+  const h = buildHouse(spec);
+  const voxels = [...h.body, ...h.roof];
+  return {
+    id: `house-${spec.kit}-${spec.wall}-${spec.roof}-${spec.trim}`,
+    name: spec.kit,
+    kind: 'prop',
+    group: 'house',
+    w: h.cw * 2,
+    d: h.cd * 2,
+    h: Math.max(...voxels.map((v) => v.y)) + 1,
+    cw: h.cw,
+    cd: h.cd,
+    voxels,
+  };
 }

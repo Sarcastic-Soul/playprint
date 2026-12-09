@@ -4,7 +4,7 @@ import { forwardRef, useEffect, useRef, type CSSProperties } from 'react';
 import type { Role } from '../pixel/palette';
 import type { World } from '../world/generate';
 import { BIOMES } from './biomes';
-import { HomeStage, type BuiltScene, type CharacterPart, type HomeInput, type View } from './HomeStage';
+import { HomeStage, type BuiltScene, type HomeInput, type View } from './HomeStage';
 import type { Land } from './types';
 
 export interface HomeCanvasProps {
@@ -14,7 +14,6 @@ export interface HomeCanvasProps {
   view: View;
   input?: HomeInput;
   selected?: string | null;
-  character?: CharacterPart[] | null;
   ariaLabel: string;
   className?: string;
   style?: CSSProperties;
@@ -73,10 +72,6 @@ export const HomeCanvas = forwardRef<HomeStage | null, HomeCanvasProps>(function
   useEffect(() => {
     st()?.select(p.selected ?? null);
   }, [p.selected]);
-
-  useEffect(() => {
-    if (p.character) st()?.setCharacter(p.character);
-  }, [p.character]);
 
   useEffect(() => {
     st()?.setSpin(!!p.spin);

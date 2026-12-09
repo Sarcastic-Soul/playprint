@@ -3,7 +3,7 @@
 Playprint has two halves:
 
 1. **Play** (about 90 s): four tiny games. Each one builds a part of a Pocket World, with a research-backed card.
-2. **Build**: your play picks the land. You choose one of the 3 lands that suit you, then build and decorate a home on it, and share it. Friends visit it and walk around as a small character.
+2. **Build**: your play picks the land. You choose one of the 3 lands that suit you, then build and decorate a home on it, and share it. Friends open the link to look around it, inside and out.
 
 ## Flow
 
@@ -46,7 +46,7 @@ The params also rank the six biomes (meadow, beach, desert, jungle, mountain, sn
 
 ## Visitors
 
-A visitor walks a small character around the land and into the house (tap to move on phones, WASD or arrows on laptops). The roof fades when they step inside. Visitors can leave a stamp from a fixed set (no free text, so nothing needs moderating).
+A visitor sees the house and yard, can spin the whole island, and can look inside with the roof off. Visitors can leave a stamp from a fixed set (no free text, so nothing needs moderating).
 
 ## Dev previews
 

@@ -1,0 +1,30 @@
+/* Gallery page: a long scrolling page, not a fixed frame. */
+.app.gallery { padding: 20px 16px 40px; display: grid; gap: 28px; align-content: start; }
+.gal-head { display: grid; gap: 10px; justify-items: start; }
+.gal-head h1 { font-size: clamp(36px, 6vw, 64px); line-height: 0.95; margin: 0; text-transform: uppercase; }
+.gal-head p { max-width: 62ch; margin: 0; }
+.gal-head .link { display: inline-flex; align-items: center; gap: 6px; }
+.gal-h2 { font-size: 30px; margin: 0 0 12px; text-transform: uppercase; }
+.gal-note { margin: -6px 0 12px; }
+
+.gal-lands, .gal-houses, .gal-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.gal-lands { grid-template-columns: 1fr; }
+.gal-land { border: 3px solid var(--ink); background: var(--paper-3); box-shadow: 6px 6px 0 var(--ink); display: grid; }
+.gal-land-view { position: relative; aspect-ratio: 4 / 3; border-bottom: 3px solid var(--ink); overflow: hidden; }
+.gal-land-text { display: grid; gap: 4px; padding: 10px 12px 12px; }
+.gal-land-text strong { font-size: 24px; text-transform: uppercase; }
+
+.gal-houses { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.gal-items { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.gal-item { display: grid; gap: 4px; align-content: start; justify-items: center; text-align: center; padding: 10px 8px; border: 2px solid var(--ink); background: var(--paper-3); }
+.gal-items .thumb { width: 112px; height: 112px; }
+.gal-houses .thumb { width: 200px; height: 200px; max-width: 100%; }
+.gal-item strong { font-size: 15px; }
+
+@media (min-width: 900px) {
+  .app.gallery { padding: 32px 36px 56px; gap: 40px; }
+  .gal-lands { grid-template-columns: repeat(3, 1fr); gap: 18px; }
+}
+@media (min-width: 640px) and (max-width: 899px) {
+  .gal-lands { grid-template-columns: repeat(2, 1fr); }
+}
