@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAP_S, scoreStuckLock, type LockEvent } from '../../engine';
-import { CAP_MS, DIGITS, STEP, appendEvent, deadlineMs, digitAt, isEnded, nextDigit, spinTarget } from './logic';
+import { CAP_MS, DIGITS, STEP, appendEvent, deadlineMs, digitAt, isEnded, nextDigit, spinAngle, spinTarget } from './logic';
 
 describe('event log', () => {
   it('uses the engine cap', () => {
@@ -80,6 +80,35 @@ describe('dial', () => {
         expect(digitAt(to)).toBe(d);
         expect(from - to).toBeGreaterThanOrEqual(DIGITS * STEP - 1e-9);
       }
+    }
+  });
+});
+
+describe('spin feel', () => {
+  const to = spinTarget(0, 7, 1);
+
+  it('starts at the old angle and ends exactly on the target', () => {
+    expect(spinAngle(0, to, 0)).toBe(0);
+    expect(spinAngle(0, to, 1)).toBe(to);
+  });
+
+  it('rocks past the stop a little, never a whole digit, and shows the right digit', () => {
+    let past = 0;
+    for (let p = 0; p <= 1; p += 0.01) {
+      const a = spinAngle(0, to, p);
+      past = Math.max(past, to - a); // `to` is below zero: further down is "past"
+      if (p >= 0.8) expect(digitAt(a)).toBe(7);
+    }
+    expect(past).toBeGreaterThan(0);
+    expect(past).toBeLessThan(STEP * 0.3);
+  });
+
+  it('never turns backwards on the main turn', () => {
+    let prev = 0;
+    for (let p = 0; p <= 0.8; p += 0.02) {
+      const a = spinAngle(0, to, p);
+      expect(a).toBeLessThanOrEqual(prev + 1e-9);
+      prev = a;
     }
   });
 });

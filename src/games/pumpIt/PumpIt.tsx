@@ -6,7 +6,7 @@ import { pumpItInitial, type PumpEvent } from '../../engine';
 import type { PumpItProps } from '../contract';
 import { PumpStage } from './PumpStage';
 import {
-  BANNER_MS, FINISH_MS, NEXT_BALLOON_MS, RULE_LINE, TOTAL_BALLOONS,
+  BANNER_MS, FINISH_MS, HINT_LINE, NEXT_BALLOON_MS, POP_FX_MS, PRESS_MS, TOTAL_BALLOONS,
   applyInput, canCash, cashMessage, hudOf, popMessage, type Hud,
 } from './logic';
 import './pumpIt.css';
@@ -17,6 +17,17 @@ interface Banner {
   text: string;
   key: number;
 }
+/** The POP flash: where the balloon was, in stage pixels. */
+interface PopFx {
+  x: number;
+  y: number;
+  key: number;
+}
+
+const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const buzz = (pattern: number | number[]) => {
+  if (typeof navigator.vibrate === 'function' && !reduced()) navigator.vibrate(pattern);
+};
 
 export function PumpIt({ onDone }: PumpItProps) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -35,6 +46,8 @@ export function PumpIt({ onDone }: PumpItProps) {
   const [hud, setHud] = useState<Hud>(() => hudOf(pumpItInitial()));
   const [banner, setBanner] = useState<Banner | null>(null);
   const [noGL, setNoGL] = useState(false);
+  const [popFx, setPopFx] = useState<PopFx | null>(null);
+  const [pressed, setPressed] = useState<PumpEvent['kind'] | null>(null);
 
   useEffect(() => {
     onDoneRef.current = onDone;
@@ -98,19 +111,28 @@ export function PumpIt({ onDone }: PumpItProps) {
       logRef.current.push({ t: Math.max(last, Math.round(performance.now() - t0Ref.current)), kind });
       const r = applyInput(prev, kind);
       stateRef.current = r.next;
+      // Every input answers at once: the button lights up (also for keys).
+      setPressed(kind);
+      later(() => setPressed((p) => (p === kind ? null : p)), PRESS_MS);
       const stage = stageRef.current;
       if (r.result === 'pump') {
         stage?.pump(r.pumps);
         setHud(hudOf(r.next));
+        buzz(8);
         return;
       }
       lockRef.current = true;
       const key = ++bannerKey.current;
       if (r.result === 'pop') {
         stage?.pop();
+        const at = stage?.balloonScreen();
+        if (at) setPopFx({ x: at.x, y: at.y, key });
+        later(() => setPopFx((f) => (f && f.key === key ? null : f)), POP_FX_MS);
+        buzz([30, 30, 20]);
         setBanner({ kind: 'pop', text: popMessage(), key });
       } else {
         stage?.cashOut(r.banked);
+        buzz([12, 40, 12]);
         setBanner({ kind: 'cash', text: cashMessage(r.banked), key });
       }
       // Show the balloon that just ended until the next one appears.
@@ -157,7 +179,12 @@ export function PumpIt({ onDone }: PumpItProps) {
       <header className="pi-top">
         <h1 className="display">Pump it</h1>
         <span className="pi-tag" aria-live="polite">
-          Balloon {hud.balloonNo} of {TOTAL_BALLOONS}
+          <span className="pi-pips" aria-hidden="true">
+            {Array.from({ length: TOTAL_BALLOONS }, (_, i) => (
+              <i key={i} className={i + 1 < hud.balloonNo ? 'done' : i + 1 === hud.balloonNo ? 'now' : ''} />
+            ))}
+          </span>
+          Balloon {hud.balloonNo}/{TOTAL_BALLOONS}
         </span>
       </header>
 
@@ -165,6 +192,11 @@ export function PumpIt({ onDone }: PumpItProps) {
         {noGL && (
           <div className="pi-fallback" aria-hidden="true">
             <span className="display">{hud.pumps}</span>
+          </div>
+        )}
+        {popFx && (
+          <div key={`pop${popFx.key}`} className="pi-pop" style={{ left: popFx.x, top: popFx.y }} aria-hidden="true">
+            <span>POP!</span>
           </div>
         )}
         {banner && (
@@ -198,23 +230,26 @@ export function PumpIt({ onDone }: PumpItProps) {
       </div>
 
       <div className="pi-controls" inert={!playing}>
-        <button type="button" className="btn" onClick={click('pump')} aria-keyshortcuts="Space">
+        <button type="button" className={`btn${pressed === 'pump' ? ' hit' : ''}`} onClick={click('pump')} aria-keyshortcuts="Space">
           <ArrowFatUp weight="bold" size={26} aria-hidden="true" />
           Pump
           <kbd>Space</kbd>
         </button>
-        <button type="button" className="btn alt" onClick={click('cash')} disabled={hud.pumps === 0} aria-keyshortcuts="Enter">
+        <button type="button" className={`btn alt${pressed === 'cash' ? ' hit' : ''}`} onClick={click('cash')} disabled={hud.pumps === 0} aria-keyshortcuts="Enter">
           <Coins weight="bold" size={26} aria-hidden="true" />
           Cash out
           <kbd>Enter</kbd>
         </button>
       </div>
-      <p className="pi-hint">{RULE_LINE}</p>
+      <p className="pi-hint">{hud.pumps === 0 && playing ? 'Pump first. Cash out unlocks after one pump.' : HINT_LINE}</p>
 
       {phase === 'intro' && (
         <div className="pi-intro panel" role="group" aria-label="How to play">
-          <span className="kicker">5 balloons, about 20 s</span>
-          <p className="pi-rule">{RULE_LINE}</p>
+          <span className="kicker">Game 1 of 4</span>
+          <p className="pi-rule">
+            <b>Each pump is 1 coin.</b> Cash out before the balloon pops.
+          </p>
+          <p className="pi-fine">Each balloon pops at a hidden point, from 1 to 16 pumps. 5 balloons, about 20 s.</p>
           <button type="button" className="btn" onClick={start} autoFocus>
             <Play weight="fill" size={26} aria-hidden="true" />
             Start

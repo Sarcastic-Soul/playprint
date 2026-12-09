@@ -39,7 +39,12 @@ export default function PumpItDev() {
   }
 
   return (
-    <main className="app">
+    <main className={q.get('frame') ? 'app game' : 'app'}>
+      {q.get('frame') && !log && (
+        <ol className="progress" aria-hidden="true">
+          {[0, 1, 2, 3].map((n) => <li key={n} className={n < 0 ? 'done' : n === 0 ? 'now' : ''} />)}
+        </ol>
+      )}
       {!log ? (
         <PumpIt seed="dev" onDone={setLog} />
       ) : (

@@ -38,7 +38,12 @@ export default function BombSquadDev() {
   }
 
   return (
-    <main className="app">
+    <main className={q.get('frame') ? 'app game' : 'app'}>
+      {q.get('frame') && !log && (
+        <ol className="progress" aria-hidden="true">
+          {[0, 1, 2, 3].map((n) => <li key={n} className={n < 1 ? 'done' : n === 1 ? 'now' : ''} />)}
+        </ol>
+      )}
       {!log ? (
         <BombSquad seed="dev" onDone={setLog} />
       ) : (

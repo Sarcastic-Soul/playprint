@@ -49,3 +49,24 @@ export function spinTarget(from: number, digit: number, turns: number): number {
   const steps = (digit - cur + DIGITS) % DIGITS;
   return from - (turns * DIGITS + steps) * STEP;
 }
+
+const easeOut = (p: number) => 1 - Math.pow(1 - p, 3);
+export const SPIN_S = 0.62;
+/** Fraction of the spin spent on the main turn. The rest is a small settle past the detent and back. */
+const MAIN = 0.8;
+const OVERSHOOT = STEP * 0.28;
+
+/**
+ * Angle of a spinning wheel at progress p (0..1): a quick start that slows
+ * toward the stop, then a short rock past the detent and back, like a real
+ * dial clicking into place. Never passes the target by more than 0.28 of a
+ * digit, so the digit shown stays the right one.
+ */
+export function spinAngle(from: number, to: number, p: number): number {
+  if (p >= 1) return to;
+  if (p < MAIN) return from + (to - from) * easeOut(p / MAIN);
+  const q = (p - MAIN) / (1 - MAIN);
+  const dir = Math.sign(to - from) || 1;
+  return to + dir * OVERSHOOT * Math.sin(q * Math.PI) * (1 - q * 0.3);
+}
+

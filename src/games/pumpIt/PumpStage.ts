@@ -13,7 +13,11 @@ const PUMP_Z = 1.2;
 const NOZZLE = new THREE.Vector3(PUMP_X + 3.1, 8.4, PUMP_Z);
 const STRING_N = 26;
 const BALLOON_CAP = 2600;
-const CONF_CAP = BALLOON_CAP + 80;
+const SHARD_MAX = 320;
+const CONF_CAP = SHARD_MAX;
+/** Pop shards live this long (seconds). */
+const POP_S = 0.36;
+const SHARD_SPEED = 46;
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const easeOut = (p: number) => 1 - (1 - clamp(p, 0, 1)) ** 3;
@@ -68,6 +72,7 @@ export class PumpStage extends PixelStage {
   private hideT0 = -10;
   private hidden = false;
   private popT0 = -1;
+  private popped = false;
   private shakeT0 = -10;
   private conVel: Float32Array = new Float32Array(CONF_CAP * 3);
   private conPos: Float32Array = new Float32Array(CONF_CAP * 3);
@@ -200,6 +205,7 @@ export class PumpStage extends PixelStage {
     this.rT0 = -10;
     this.hidden = false;
     this.popT0 = -1;
+    this.popped = false;
     this.conf.count = 0;
     this.spawnT0 = instant || this.still ? -10 : clock();
     this.pulseT0 = -10;
@@ -223,8 +229,12 @@ export class PumpStage extends PixelStage {
     this.dirty = true;
   }
 
-  /** Voxel confetti burst plus a short shake. */
+  /**
+   * Pop: a fast radial burst of shards in the balloon's own colors, a short
+   * shake, and the string drops. Everything is gone within POP_S seconds.
+   */
   pop(): void {
+    this.popped = true;
     const sh = this.shell;
     if (!sh || this.still) {
       this.hidden = true;
@@ -235,49 +245,44 @@ export class PumpStage extends PixelStage {
     const cx = this.balloonGroup.position.x;
     const baseY = this.balloonGroup.position.y;
     const sc = this.balloonGroup.scale;
-    const n = Math.min(sh.count, BALLOON_CAP);
-    for (let i = 0; i < n; i++) {
-      const x = sh.xyz[i * 3] * sc.x;
-      const y = sh.xyz[i * 3 + 1] * sc.y;
-      const z = sh.xyz[i * 3 + 2] * sc.z;
-      this.conPos[i * 3] = cx + x;
-      this.conPos[i * 3 + 1] = baseY + y;
-      this.conPos[i * 3 + 2] = z;
-      const dx = x, dy = (y - sh.centerY) * 0.8 + 2, dz = z;
+    // Take every k-th skin voxel so big balloons do not make a huge cloud.
+    const stride = Math.max(1, Math.ceil(sh.count / SHARD_MAX));
+    let n = 0;
+    for (let v = 0; v < sh.count && n < SHARD_MAX; v += stride, n++) {
+      const x = sh.xyz[v * 3] * sc.x;
+      const y = (sh.xyz[v * 3 + 1] - sh.centerY) * sc.y;
+      const z = sh.xyz[v * 3 + 2] * sc.z;
+      this.conPos[n * 3] = cx + x;
+      this.conPos[n * 3 + 1] = baseY + sh.centerY * sc.y + y;
+      this.conPos[n * 3 + 2] = z;
+      // Straight out from the middle, with a little scatter. No upward bias.
+      const dx = x + (rnd() - 0.5) * 2, dy = y + (rnd() - 0.5) * 2, dz = z + (rnd() - 0.5) * 2;
       const l = Math.hypot(dx, dy, dz) || 1;
-      const sp = 9 + rnd() * 15;
-      this.conVel[i * 3] = (dx / l) * sp;
-      this.conVel[i * 3 + 1] = (dy / l) * sp + 6;
-      this.conVel[i * 3 + 2] = (dz / l) * sp;
-      this.conSize[i] = 0.45 + rnd() * 0.4;
-      for (let k = 0; k < 6; k++) this.conRot[i * 6 + k] = rnd() * (k < 3 ? 6 : 10);
-      const tone = sh.tone[i];
-      this.conf.setColorAt(i, this.pal[this.tones[tone]]);
+      const sp = SHARD_SPEED * (0.6 + rnd() * 0.7);
+      this.conVel[n * 3] = (dx / l) * sp;
+      this.conVel[n * 3 + 1] = (dy / l) * sp;
+      this.conVel[n * 3 + 2] = (dz / l) * sp;
+      this.conSize[n] = 0.7 + rnd() * 0.7;
+      for (let k = 0; k < 6; k++) this.conRot[n * 6 + k] = rnd() * (k < 3 ? 6 : 14);
+      // Balloon colors only: base and shade, with a few bright flecks.
+      const tone = sh.tone[v];
+      this.conf.setColorAt(n, this.pal[this.tones[tone === 3 ? 3 : rnd() < 0.15 ? 1 : 0]]);
     }
-    const bits: Role[] = ['cream', 'honey', 'clay', 'sage', 'cream'];
-    const total = Math.min(n + 70, CONF_CAP);
-    for (let i = n; i < total; i++) {
-      const dx = rnd() - 0.5, dy = rnd() * 0.9, dz = rnd() - 0.5;
-      const l = Math.hypot(dx, dy, dz) || 1;
-      const sp = 10 + rnd() * 14;
-      this.conPos[i * 3] = cx;
-      this.conPos[i * 3 + 1] = baseY + sh.centerY;
-      this.conPos[i * 3 + 2] = 0;
-      this.conVel[i * 3] = (dx / l) * sp;
-      this.conVel[i * 3 + 1] = (dy / l) * sp;
-      this.conVel[i * 3 + 2] = (dz / l) * sp;
-      this.conSize[i] = 0.4 + rnd() * 0.3;
-      for (let k = 0; k < 6; k++) this.conRot[i * 6 + k] = k < 3 ? 0 : rnd() * 12;
-      this.conf.setColorAt(i, this.pal[bits[i % bits.length]]);
-    }
-    this.conN = total;
-    this.conf.count = total;
+    this.conN = n;
+    this.conf.count = n;
     if (this.conf.instanceColor) this.conf.instanceColor.needsUpdate = true;
     this.popT0 = clock();
     this.shakeT0 = this.popT0;
     this.hidden = true;
     this.balloon.count = 0;
     this.dirty = true;
+  }
+
+  /** Where the balloon's middle is on screen, in CSS pixels inside the stage. */
+  balloonScreen(): { x: number; y: number } {
+    const sh = this.shell;
+    const p = this.project(new THREE.Vector3(this.balloonGroup.position.x, this.balloonGroup.position.y + (sh ? sh.centerY : 6), 0));
+    return { x: p.x, y: p.y };
   }
 
   /** Banked: the balloon lets go and coins fly to the pile. */
@@ -376,7 +381,7 @@ export class PumpStage extends PixelStage {
     let sh = 0;
     if (!still) {
       const sa = t - this.shakeT0;
-      if (sa >= 0 && sa < 0.28) sh = (1 - sa / 0.28) * 0.9;
+      if (sa >= 0 && sa < 0.2) sh = (1 - sa / 0.2) * 0.9;
     }
     const tx = this.target.x + (sh ? (rnd() - 0.5) * 2 * sh : 0);
     const ty = this.target.y + (sh ? (rnd() - 0.5) * 2 * sh : 0);
@@ -391,15 +396,19 @@ export class PumpStage extends PixelStage {
     const m = new THREE.Matrix4();
     const bx = this.balloonGroup.position.x;
     const sway = this.still ? 0 : 1;
+    // After a pop the free end of the string falls and curls onto the pump.
+    const drop = this.popped && !this.still && this.popT0 > 0 ? easeOut((t - this.popT0) / 0.3) : this.popped ? 1 : 0;
     for (let i = 0; i < STRING_N; i++) {
       const u = i / (STRING_N - 1);
-      const x = NOZZLE.x + (bx - NOZZLE.x) * u + Math.sin(u * Math.PI) * 0.7 * sway * Math.sin(t * 1.7 + 1) * (0.5 + ten);
-      const y = NOZZLE.y + (KNOT_Y - NOZZLE.y) * u;
-      const z = PUMP_Z * (1 - u) + Math.sin(u * 3.14) * 0.3 * sway * Math.sin(t * 1.3);
+      const lift = 1 - drop * 0.9; // how much of the string still reaches up
+      const x = NOZZLE.x + (bx - NOZZLE.x) * u * (1 - drop * 0.35) + Math.sin(u * Math.PI) * 0.7 * sway * Math.sin(t * 1.7 + 1) * (0.5 + ten) * (1 - drop) + Math.sin(u * Math.PI * 1.5) * drop * 2.2;
+      const y = NOZZLE.y + (KNOT_Y - NOZZLE.y) * u * lift + (this.popped ? Math.max(0, Math.sin(u * Math.PI)) * drop * 0.8 : 0);
+      const z = PUMP_Z * (1 - u) + Math.sin(u * 3.14) * 0.3 * sway * Math.sin(t * 1.3) * (1 - drop);
       m.makeScale(0.6, 0.6, 0.6).setPosition(x, y, z);
       this.string.setMatrixAt(i, m);
     }
     this.string.instanceMatrix.needsUpdate = true;
+    if (this.popped && drop < 1) this.dirty = true;
   }
 
   private updateCoins(t: number): void {
@@ -437,32 +446,31 @@ export class PumpStage extends PixelStage {
   private updateConfetti(t: number): void {
     if (this.popT0 < 0) return;
     const age = t - this.popT0;
-    const g = -34;
+    const g = -26;
+    // Drag: shards leave fast and slow down, which reads as a burst.
+    const drag = 5;
+    const run = (1 - Math.exp(-drag * age)) / drag;
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const e = new THREE.Euler();
     const ps = new THREE.Vector3();
     const sc = new THREE.Vector3();
+    // Shards stay full size, then shrink away in the last 35 percent.
+    const fade = clamp((POP_S - age) / (POP_S * 0.35), 0, 1);
     for (let i = 0; i < this.conN; i++) {
-      const vy = this.conVel[i * 3 + 1];
-      const y0 = this.conPos[i * 3 + 1];
-      // time of landing: y0 + vy*t + g/2*t^2 = 0.4
-      const tl = (-vy - Math.sqrt(Math.max(0, vy * vy - 2 * g * (y0 - 0.4)))) / g;
-      const tt = Math.min(age, Number.isFinite(tl) && tl > 0 ? tl : age);
-      const x = this.conPos[i * 3] + this.conVel[i * 3] * tt;
-      const z = this.conPos[i * 3 + 2] + this.conVel[i * 3 + 2] * tt;
-      const y = Math.max(0.4, y0 + vy * tt + 0.5 * g * tt * tt);
-      const spin = tt;
-      e.set(this.conRot[i * 6] + this.conRot[i * 6 + 3] * spin, this.conRot[i * 6 + 1] + this.conRot[i * 6 + 4] * spin, this.conRot[i * 6 + 2] + this.conRot[i * 6 + 5] * spin);
+      const x = this.conPos[i * 3] + this.conVel[i * 3] * run;
+      const z = this.conPos[i * 3 + 2] + this.conVel[i * 3 + 2] * run;
+      const y = Math.max(0.4, this.conPos[i * 3 + 1] + this.conVel[i * 3 + 1] * run + 0.5 * g * age * age);
+      e.set(this.conRot[i * 6] + this.conRot[i * 6 + 3] * age, this.conRot[i * 6 + 1] + this.conRot[i * 6 + 4] * age, this.conRot[i * 6 + 2] + this.conRot[i * 6 + 5] * age);
       q.setFromEuler(e);
-      const life = clamp(1 - (age - 0.8) / 0.5, 0, 1) * this.conSize[i];
-      sc.setScalar(life);
+      sc.setScalar(fade * this.conSize[i]);
       ps.set(x, y, z);
       m.compose(ps, q, sc);
       this.conf.setMatrixAt(i, m);
     }
     this.conf.instanceMatrix.needsUpdate = true;
-    if (age > 1.3) {
+    this.dirty = true;
+    if (age > POP_S) {
       this.conf.count = 0;
       this.popT0 = -1;
     }

@@ -4,15 +4,40 @@
   height: 100dvh; min-height: 560px; background: var(--paper); overflow: hidden;
 }
 @media (min-width: 640px) { .pi { height: min(900px, calc(100dvh - 48px)); } }
+/* Inside the app flow a 20px progress bar sits above the game. */
+.app.game .pi { height: calc(100dvh - 20px); }
+@media (min-width: 640px) { .app.game .pi { height: calc(min(900px, 100dvh - 48px) - 20px); } }
 
 .pi-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px 10px; flex: none; }
 .pi-top h1 { font-size: 30px; line-height: 1; text-transform: uppercase; }
 .pi-tag {
   font: 500 12px var(--mono); letter-spacing: 0.1em; text-transform: uppercase;
   background: var(--ink); color: var(--paper); padding: 8px 10px;
+  display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
 }
+.pi-pips { display: inline-flex; gap: 3px; }
+.pi-pips i { width: 6px; height: 12px; background: transparent; box-shadow: inset 0 0 0 2px var(--paper); }
+.pi-pips i.done { background: var(--paper); }
+.pi-pips i.now { background: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
 
 .pi-stage { position: relative; flex: 1 1 0; min-height: 0; border-top: var(--bw) solid var(--ink); border-bottom: var(--bw) solid var(--ink); background: var(--paper-2); overflow: hidden; }
+.pi-pop {
+  position: absolute; z-index: 4; width: 190px; height: 190px; margin: -95px 0 0 -95px; pointer-events: none;
+  display: grid; place-items: center; transform: rotate(-8deg);
+  animation: pi-pop 0.32s cubic-bezier(0.1, 0.9, 0.3, 1) both;
+}
+.pi-pop::before, .pi-pop::after {
+  content: ''; position: absolute; inset: 0;
+  clip-path: polygon(50.0% 0.0%, 57.8% 21.0%, 75.0% 6.7%, 71.2% 28.8%, 93.3% 25.0%, 79.0% 42.2%, 100.0% 50.0%, 79.0% 57.8%, 93.3% 75.0%, 71.2% 71.2%, 75.0% 93.3%, 57.8% 79.0%, 50.0% 100.0%, 42.2% 79.0%, 25.0% 93.3%, 28.8% 71.2%, 6.7% 75.0%, 21.0% 57.8%, 0.0% 50.0%, 21.0% 42.2%, 6.7% 25.0%, 28.8% 28.8%, 25.0% 6.7%, 42.2% 21.0%);
+}
+.pi-pop::before { background: var(--ink); }
+.pi-pop::after { inset: 7px; background: var(--paper-3); }
+.pi-pop span { position: relative; z-index: 1; font: 800 44px/1 var(--display); font-stretch: 80%; color: var(--ink); letter-spacing: -0.01em; }
+@keyframes pi-pop {
+  0% { opacity: 1; transform: rotate(-8deg) scale(0.35); }
+  45% { opacity: 1; transform: rotate(-8deg) scale(1.1); }
+  100% { opacity: 0; transform: rotate(-8deg) scale(1.2); }
+}
 .pi-fallback { position: absolute; inset: 0; display: grid; place-items: center; font-size: 120px; color: var(--accent); }
 
 .pi-banner {
@@ -26,7 +51,7 @@
 }
 .pi-banner.pop { background: var(--accent); color: var(--ink); flex-direction: column; gap: 2px; padding: 8px 18px 10px; }
 .pi-banner.pop b { font-size: 46px; line-height: 0.95; text-transform: uppercase; }
-.pi-banner.pop span { font-size: 20px; line-height: 1.1; }
+.pi-banner.pop span { font-size: 17px; line-height: 1.1; white-space: nowrap; }
 .pi-banner.cash { background: var(--paper-3); color: var(--ink); }
 .pi-banner svg { flex: none; width: 30px; height: 30px; }
 @keyframes pi-in {
@@ -47,6 +72,12 @@
 
 .pi-controls { flex: none; display: grid; grid-template-columns: 1.1fr 1fr; gap: 6px; padding: 14px 12px 4px; }
 .pi-controls .btn { font-size: 22px; white-space: nowrap; gap: 8px; margin: 4px; position: relative; }
+.pi-controls .btn.hit {
+  transform: translateY(4px);
+  box-shadow: 0 -4px 0 0 var(--ink), 0 4px 0 0 var(--ink), -4px 0 0 0 var(--ink), 4px 0 0 0 var(--ink), inset 0 4px 0 0 rgba(43, 31, 28, 0.26);
+}
+.pi-controls .btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 7px; }
+.pi-controls .btn:disabled { transform: none; }
 .pi-controls kbd {
   font: 500 11px var(--mono); letter-spacing: 0.06em; text-transform: uppercase;
   padding: 3px 6px; background: rgba(247, 236, 211, 0.55); color: var(--ink);
@@ -54,13 +85,25 @@
 @media (hover: none) { .pi-controls kbd { display: none; } }
 @media (max-width: 400px) { .pi-controls .btn { font-size: 20px; padding: 0 8px; } }
 
-.pi-hint { flex: none; padding: 6px 20px 14px; font-size: 13.5px; font-weight: 500; line-height: 1.35; color: var(--ink-soft); }
+.pi-hint { flex: none; min-height: 3.1em; padding: 6px 20px 12px; font-size: 13.5px; font-weight: 500; line-height: 1.35; color: var(--ink-soft); }
 
 .pi-intro {
   position: absolute; left: 14px; right: 14px; bottom: 16px; z-index: 6;
   display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px 14px 12px;
 }
 .pi-intro .kicker { align-self: flex-start; }
-.pi-rule { font: 700 19px/1.25 var(--display); font-stretch: 90%; }
+.pi-rule { font: 500 22px/1.15 var(--display); font-stretch: 88%; }
+.pi-rule b { font-weight: 800; }
+.pi-fine { font: 500 12px/1.35 var(--mono); letter-spacing: 0.03em; color: var(--ink-soft); }
 .pi-intro .btn { width: calc(100% - 8px); min-height: 68px; font-size: 28px; }
+.pi-intro .btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 7px; }
+@media (hover: none) { .pi-keys { display: none; } }
 .pi-keys { font: 500 12px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); align-self: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pi-banner { animation: none; }
+  .pi-board .big { animation: none; }
+  .pi-pop { animation: pi-pop-still 0.32s linear both; }
+  .pi-controls .btn, .pi-intro .btn { transition: none; }
+}
+@keyframes pi-pop-still { from, 80% { opacity: 1; } to { opacity: 0; } }

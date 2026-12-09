@@ -124,3 +124,11 @@ describe('voxel models', () => {
     }
   });
 });
+
+describe('bomb at a glance', () => {
+  it('carries a cream skull on its dark body, which no fruit has near its middle', () => {
+    const cream = (n: 'bomb' | 'apple' | 'pear' | 'lemon' | 'cherry') => modelFor(n).vox.filter((v) => v[3] === 'cream').length;
+    expect(cream('bomb')).toBeGreaterThan(20);
+    for (const f of ['apple', 'pear', 'lemon', 'cherry'] as const) expect(cream(f)).toBeLessThan(cream('bomb'));
+  });
+});

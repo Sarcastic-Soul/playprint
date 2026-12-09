@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { PixelStage, addLights, BOX, lambert, reducedMotion } from '../../pixel/PixelStage';
 import { makePalette, plainSky, type Palette } from '../../pixel/palette';
-import { DIGITS, STEP, WHEELS, digitAt, spinTarget } from './logic';
+import { DIGITS, SPIN_S, STEP, WHEELS, digitAt, spinAngle, spinTarget } from './logic';
 
 type Vox = [number, number, number, THREE.Color];
 
@@ -26,9 +26,9 @@ const WHEEL_Y = 6;
 const WHEEL_Z = 1.2;
 const WHEEL_R = 3;
 const WHEEL_W = 3.6;
+const TUG_S = 0.5;
 
 const easeOut = (p: number) => 1 - Math.pow(1 - p, 3);
-
 interface Wheel {
   group: THREE.Group;
   ang: number;
@@ -37,6 +37,8 @@ interface Wheel {
   start: number;
   dur: number;
   digit: number;
+  /** Clock time of the last press (finger down), for the push-in. */
+  press: number;
 }
 
 export interface WheelBox {
@@ -145,14 +147,21 @@ export class LockStage extends PixelStage {
       core.scale.set(WHEEL_W - 0.4, WHEEL_R * 1.5, WHEEL_R * 1.5);
       group.add(core);
       this.lock.add(group);
-      this.wheels.push({ group, ang: 0, from: 0, to: 0, start: 0, dur: 0, digit: 0 });
+      this.wheels.push({ group, ang: 0, from: 0, to: 0, start: 0, dur: 0, digit: 0, press: -10 });
     }
     this.scene.add(this.lock);
+  }
+
+  /** Finger down on a wheel: it pushes in a hair, at once. */
+  press(i: number): void {
+    this.wheels[i].press = this.clock;
+    this.dirty = true;
   }
 
   /** Spin a wheel so it ends on `digit`. */
   spin(i: number, digit: number): void {
     const w = this.wheels[i];
+    w.press = this.clock;
     if (this.still) {
       w.ang = w.from = w.to = spinTarget(w.ang, digit, 0);
       w.dur = 0;
@@ -161,9 +170,9 @@ export class LockStage extends PixelStage {
       w.from = w.ang;
       w.to = spinTarget(w.ang, digit, 1);
       w.start = this.clock;
-      w.dur = 0.62;
+      w.dur = SPIN_S;
     }
-    this.wobble(0.03);
+    this.wobble(0.045);
     this.dirty = true;
   }
 
@@ -177,7 +186,7 @@ export class LockStage extends PixelStage {
 
   /** Pull on the shackle: it lifts a hair and drops back. The lock stays shut. */
   tug(): void {
-    this.wobble(0.07);
+    this.wobble(0.085);
     if (this.still) return;
     this.tugStart = this.clock;
   }
@@ -198,12 +207,20 @@ export class LockStage extends PixelStage {
     this.wheels.forEach((w, i) => {
       if (w.dur > 0) {
         const p = Math.min(1, (this.clock - w.start) / w.dur);
-        w.ang = w.from + (w.to - w.from) * easeOut(p);
+        w.ang = spinAngle(w.from, w.to, p);
         if (p >= 1) w.dur = 0;
         else busy = true;
         this.applyWheel(i);
       }
     });
+
+    // Push-in: the wheel dips back 0.4 units for a moment and returns.
+    for (const w of this.wheels) {
+      const pa = this.clock - w.press;
+      const push = !this.still && pa >= 0 && pa < 0.16 ? Math.sin((pa / 0.16) * Math.PI) : 0;
+      w.group.position.z = WHEEL_Z - 0.4 * push;
+      if (pa >= 0 && pa < 0.16) busy = true;
+    }
 
     const wa = this.clock - this.wobbleStart;
     if (wa < 1.2) {
@@ -217,14 +234,22 @@ export class LockStage extends PixelStage {
       this.lock.position.x = 0;
     }
 
+    // Tug: the shackle strains up against the lock (quick, then slower as it
+    // runs out of play), holds a beat, then clunks back and bounces once.
     const ta = this.clock - this.tugStart;
-    if (ta < 0.32) {
-      // Up in 0.08 s, held, back down by 0.32 s.
-      const lift = ta < 0.08 ? ta / 0.08 : ta < 0.2 ? 1 : 1 - (ta - 0.2) / 0.12;
-      this.shackle.position.y = Math.max(0, lift) * 0.9;
+    if (ta < TUG_S) {
+      let lift: number;
+      if (ta < 0.1) lift = easeOut(ta / 0.1);
+      else if (ta < 0.22) lift = 1 + 0.06 * Math.sin((ta - 0.1) * 90); // strained rattle
+      else if (ta < 0.3) lift = 1 - easeOut((ta - 0.22) / 0.08); // drops
+      else lift = 0.22 * Math.sin(((ta - 0.3) / (TUG_S - 0.3)) * Math.PI); // one small bounce
+      this.shackle.position.y = Math.max(0, lift) * 1.1;
+      // The clunk: the whole body jolts down as the shackle lands.
+      this.lock.position.y = ta >= 0.28 && ta < 0.38 ? -0.35 * Math.sin(((ta - 0.28) / 0.1) * Math.PI) : 0;
       busy = true;
     } else {
       this.shackle.position.y = 0;
+      this.lock.position.y = 0;
     }
     if (busy) this.dirty = true;
   }

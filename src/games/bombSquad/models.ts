@@ -150,7 +150,7 @@ function cherry(): Model {
 
 function bomb(): Model {
   const g: Grid = new Map();
-  ellipsoid(g, 0, 6, 0, 6, 6, 6, { base: 'ink', mid: 'umber', hi: 'cream', midAt: 0.55, hiAt: 0.88 });
+  ellipsoid(g, 0, 6, 0, 6, 6, 6, { base: 'ink', mid: 'umber', hi: 'umber', midAt: 0.55, hiAt: 0.88 });
   // collar, cap and a tall curled fuse
   for (let x = -2; x <= 2; x++)
     for (let z = -2; z <= 2; z++) {
@@ -160,6 +160,23 @@ function bomb(): Model {
         put(g, x, 13, z, 'umber');
       }
     }
+  // A cream skull on the front, so a bomb is never mistaken for a dark fruit.
+  const skull = ['.XXXXX.', 'XXXXXXX', 'X..X..X', 'X..X..X', 'XXXXXXX', '.XXXXX.', '.X.X.X.'];
+  // Turned toward the camera (it looks from 0.5 rad around the y axis).
+  // Paint the outer skin of the ball, so the skull follows its curve.
+  const ca = Math.cos(0.5), sa = Math.sin(0.5);
+  for (const k of [...g.keys()]) {
+    const [x, y, z] = k.split(',').map(Number);
+    const dy = y - 6;
+    const u = x * ca - z * sa;
+    const w = x * sa + z * ca;
+    if (w < 1 || x * x + dy * dy + z * z < 21) continue;
+    const row = skull[4 - Math.round(dy)];
+    if (!row) continue;
+    const col = Math.round(u) + 3;
+    if (col < 0 || col > 6 || row[col] !== 'X') continue;
+    g.set(k, 'cream');
+  }
   const fuse: [number, number][] = [[0, 14], [0, 15], [1, 16], [2, 17], [3, 17], [4, 16], [4, 15]];
   for (const [x, y] of fuse) put(g, x, y, 0, 'umber');
   return finish(g, [4, 17, 0]);

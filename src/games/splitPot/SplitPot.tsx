@@ -11,6 +11,9 @@ import './splitPot.css';
 
 const STEP_OF: Record<Phase, number> = { intro: 0, offer: 1, reply1: 1, ask2: 2, react2: 2, ask3: 3, react3: 3 };
 const CHIPS = Array.from({ length: POT + 1 }, (_, i) => i);
+const buzz = (pattern: number | number[]) => {
+  if (typeof navigator.vibrate === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) navigator.vibrate(pattern);
+};
 
 export function SplitPot({ seed, onDone }: SplitPotProps) {
   const holder = useRef<HTMLDivElement>(null);
@@ -124,7 +127,7 @@ export function SplitPot({ seed, onDone }: SplitPotProps) {
 
   const act = useCallback((a: Action) => {
     if (a.type === 'start') start();
-    else if (a.type === 'set') setOffer(a.offer);
+    else if (a.type === 'set') { setOffer(a.offer); buzz(8); }
     else if (a.type === 'confirm') confirm();
     else respond(a.accept);
   }, [start, confirm, respond]);
@@ -197,7 +200,7 @@ export function SplitPot({ seed, onDone }: SplitPotProps) {
         {phase === 'offer' && (
           <>
             <p className="sp-q" id="sp-offer-q">You have 10 coins. How many do you give Pip?</p>
-            <div className="sp-chips" role="radiogroup" aria-labelledby="sp-offer-q">
+            <div className={`sp-chips${offer === null ? ' ask' : ''}`} role="radiogroup" aria-labelledby="sp-offer-q">
               {CHIPS.map((n) => (
                 <button
                   key={n}
@@ -207,17 +210,19 @@ export function SplitPot({ seed, onDone }: SplitPotProps) {
                   aria-label={plural(n, 'coin', 'coins') + ' for Pip'}
                   className="sp-chip"
                   data-chip={n}
-                  onClick={() => setOffer(n)}
+                  style={{ '--i': n } as React.CSSProperties}
+                  onClick={() => { setOffer(n); buzz(8); }}
                 >
                   {n}
                 </button>
               ))}
             </div>
-            <p className="sp-sub">
-              {offer === null ? 'Pick 0 to 10. Arrow keys work too.' : <>You keep <b>{POT - offer}</b>. Pip gets <b>{offer}</b>.</>}
+            <p className="sp-sub sp-pick">
+              {offer === null ? 'Tap a number from 0 to 10 first.' : <>You keep <b>{POT - offer}</b>. Pip gets <b>{offer}</b>.</>}
             </p>
             <button type="button" className="btn sp-confirm" data-action="confirm" disabled={offer === null} onClick={confirm}>
-              <Coins size={26} weight="fill" aria-hidden /> Confirm <kbd>Enter</kbd>
+              <Coins size={26} weight="fill" aria-hidden />
+              {offer === null ? 'Pick a number first' : <>Confirm <kbd>Enter</kbd></>}
             </button>
           </>
         )}
@@ -235,10 +240,10 @@ export function SplitPot({ seed, onDone }: SplitPotProps) {
             <p className="sp-q">Pip offers you {toYou} of {POT}.</p>
             <p className="sp-sub">Accept: you get <b>{toYou}</b>, Pip keeps <b>{POT - toYou}</b>. Reject: nobody gets coins.</p>
             <div className="sp-actions">
-              <button type="button" className="btn" data-action="accept" onClick={() => respond(true)}>
+              <button type="button" className="btn" data-action="accept" onClick={() => { respond(true); buzz(10); }}>
                 <Check size={26} weight="bold" aria-hidden /> Accept <kbd>A</kbd>
               </button>
-              <button type="button" className="btn alt" data-action="reject" onClick={() => respond(false)}>
+              <button type="button" className="btn alt" data-action="reject" onClick={() => { respond(false); buzz([14, 30, 14]); }}>
                 <X size={26} weight="bold" aria-hidden /> Reject <kbd>R</kbd>
               </button>
             </div>

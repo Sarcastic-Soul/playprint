@@ -33,6 +33,7 @@ function readQuery() {
   };
 }
 
+const FILL: React.CSSProperties = { width: '100%', height: '100%' };
 const h2: React.CSSProperties = { font: '800 20px var(--display)', fontStretch: '85%', margin: '0 0 8px' };
 
 export default function Dev() {
@@ -57,9 +58,16 @@ export default function Dev() {
       <h1 className="display" style={{ fontSize: 34 }}>Pocket World</h1>
 
       <section>
-        <h2 style={h2}>Hero (home)</h2>
-        <div className="panel" style={{ overflow: 'hidden' }}>
-          <PocketWorld params={params} built={built} size="hero" az={init.az} spin={init.spin} ariaLabel="Your pocket world" />
+        <h2 style={h2}>Hero (home, 470 tall)</h2>
+        <div className="panel" style={{ overflow: 'hidden', height: 470 }}>
+          <PocketWorld params={params} built={built} size="hero" style={FILL} az={init.az} spin={init.spin} ariaLabel="Your pocket world" />
+        </div>
+      </section>
+
+      <section>
+        <h2 style={h2}>Card screen (300 tall)</h2>
+        <div className="panel" style={{ overflow: 'hidden', height: 300 }}>
+          <PocketWorld params={params} built={built} size="hero" style={FILL} az={init.az} spin={init.spin} ariaLabel="Your world so far" />
         </div>
       </section>
 
@@ -95,8 +103,8 @@ export default function Dev() {
 
       <section>
         <h2 style={h2}>Result (full, with labels)</h2>
-        <div className="panel" style={{ overflow: 'hidden' }}>
-          <PocketWorld ref={fullRef} params={params} built={built} size="full" labels az={init.az} spin={init.spin} ariaLabel="Your finished pocket world" />
+        <div className="panel" style={{ overflow: 'hidden', height: 520 }}>
+          <PocketWorld ref={fullRef} params={params} built={built} size="full" style={FILL} labels az={init.az} spin={init.spin} ariaLabel="Your finished pocket world" />
         </div>
         <button type="button" className="btn small" style={{ marginTop: 10 }} onClick={() => setPng(fullRef.current?.toPNG() ?? null)}>Export PNG</button>
         {png && <img src={png} alt="Exported pocket world" style={{ display: 'block', width: 160, margin: '10px 4px 0', border: '3px solid var(--ink)', imageRendering: 'pixelated' }} />}

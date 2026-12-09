@@ -33,7 +33,12 @@ export default function Dev() {
     try { score = scoreStuckLock(log); } catch (e) { score = String(e); }
   }
   return (
-    <main className="app">
+    <main className={q.get('frame') ? 'app game' : 'app'}>
+      {q.get('frame') && !log && (
+        <ol className="progress" aria-hidden="true">
+          {[0, 1, 2, 3].map((n) => <li key={n} className={n < 3 ? 'done' : n === 3 ? 'now' : ''} />)}
+        </ol>
+      )}
       {log ? (
         <pre style={{ padding: 16, font: '12px/1.4 var(--mono)', whiteSpace: 'pre-wrap' }}>
           {JSON.stringify({ log, score }, null, 2)}

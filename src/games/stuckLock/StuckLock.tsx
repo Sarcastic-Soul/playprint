@@ -23,6 +23,9 @@ export function StuckLock({ onDone }: StuckLockProps) {
   const [phase, setPhase] = useState<Phase>('intro');
   const [digits, setDigits] = useState<number[]>(() => Array.from({ length: WHEELS }, () => 0));
   const [status, setStatus] = useState('');
+  const [hit, setHit] = useState(false);
+  const [bump, setBump] = useState<number[]>(() => Array.from({ length: WHEELS }, () => 0));
+  const hitTimer = useRef(0);
 
   const phaseRef = useRef<Phase>('intro');
   const events = useRef<LockEvent[]>([]);
@@ -57,6 +60,7 @@ export function StuckLock({ onDone }: StuckLockProps) {
       s?.renderer.forceContextLoss();
       canvas.remove();
       clearTimeout(endTimer.current);
+      clearTimeout(hitTimer.current);
     };
   }, []);
 
@@ -102,6 +106,7 @@ export function StuckLock({ onDone }: StuckLockProps) {
     if (phaseRef.current !== 'play') return;
     logTry();
     stage.current?.spin(i, nextDigit(shown.current[i], Math.random()));
+    setBump((b) => b.map((n, k) => (k === i ? n + 1 : n)));
     buzz(8);
   }, [logTry]);
 
@@ -110,7 +115,11 @@ export function StuckLock({ onDone }: StuckLockProps) {
     logTry();
     stage.current?.tug();
     setStatus('You pulled. The lock stays shut.');
-    buzz([14, 40, 14]);
+    // The button dips for a moment, also when the key was pressed.
+    setHit(true);
+    clearTimeout(hitTimer.current);
+    hitTimer.current = window.setTimeout(() => setHit(false), 110);
+    buzz([12, 50, 28]);
   }, [logTry]);
 
   // Tab hidden: log it. The engine skips the score if this happens.
@@ -169,9 +178,19 @@ export function StuckLock({ onDone }: StuckLockProps) {
             style={{ left: b.x, top: b.y, width: Math.max(44, b.w), height: Math.max(44, b.h) }}
             aria-label={`Wheel ${i + 1} of ${WHEELS}, showing ${digits[i]}. Spin it.`}
             disabled={!playing}
-            onClick={() => spinWheel(i)}
+            onPointerDown={(e) => {
+              // Spin on finger down, not on release, so it answers at once.
+              if (!e.isPrimary || e.button !== 0) return;
+              spinWheel(i);
+            }}
+            onClick={(e) => {
+              // A mouse or touch click (detail above 0) was already handled on pointer down.
+              // A key press or a script click has detail 0.
+              if (e.detail > 0) return;
+              spinWheel(i);
+            }}
           >
-            <span className="sl-digit" aria-hidden>{digits[i]}</span>
+            <span className={`sl-digit${bump[i] ? " tick" : ""}`} aria-hidden key={bump[i]}>{digits[i]}</span>
           </button>
         ))}
       </div>
@@ -191,7 +210,7 @@ export function StuckLock({ onDone }: StuckLockProps) {
             <p className="sl-q">Open the lock. Stop whenever you like.</p>
             <p className="sl-sub">Tap a wheel to spin it.</p>
             <p className="sl-status" aria-live="polite">{status}</p>
-            <button type="button" className="btn sl-try" data-action="try" ref={tryBtn} disabled={locked} onClick={tug}>
+            <button type="button" className={`btn sl-try${hit ? ' hit' : ''}`} data-action="try" ref={tryBtn} disabled={locked} onClick={tug}>
               <KeyReturn size={26} weight="bold" aria-hidden /> Try to open <kbd>Space</kbd>
             </button>
           </>

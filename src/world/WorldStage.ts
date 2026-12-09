@@ -38,8 +38,10 @@ const jitter = (k: number) => {
 };
 
 export interface WorldStageOptions extends PixelStageOptions {
-  /** Orthographic view height in world units (bigger = island looks smaller). */
-  view?: number;
+  /** Camera elevation above the horizon, radians. Lower reads more like a diorama. */
+  elevation?: number;
+  /** Breathing room around the island, 1 = none. */
+  pad?: number;
   /** Starting turn of the camera, radians. */
   az?: number;
   /** Let the player drag to turn the island. */
@@ -55,19 +57,24 @@ export class WorldStage extends PixelStage {
   /** Called (throttled) when the camera or the anchors moved on screen. */
   onView: (() => void) | null = null;
 
-  private opt: Required<Pick<WorldStageOptions, 'view' | 'interactive' | 'spin' | 'animateIn'>>;
+  private opt: Required<Pick<WorldStageOptions, 'pad' | 'interactive' | 'spin' | 'animateIn'>>;
   private still: boolean;
   private mq: MediaQueryList | null = null;
   private onMq = () => this.setStill(reducedMotion());
 
   // camera
   private az: number;
-  private el = 0.56;
-  private zoom = 1;
+  private el = 0.5;
+  // framing: the camera turns around the middle of the island's footprint and the view is
+  // sized from the footprint radius and the height, so no turn angle ever crops it
+  private rad = 11;
+  private halfY = 6;
   private target = new THREE.Vector3(0, 3, 0);
   private wantX = 0;
   private wantY = 3;
-  private wantZoom = 1;
+  private wantZ = 0;
+  private wantRad = 11;
+  private wantHalfY = 6;
   private dragUntil = 0;
   private lastAz = 1e9;
   private viewDirty = true;
@@ -159,7 +166,8 @@ export class WorldStage extends PixelStage {
 
   constructor(canvas: HTMLCanvasElement, o: WorldStageOptions = {}) {
     super(canvas, { px: o.px ?? 3, strength: o.strength });
-    this.opt = { view: o.view ?? 27, interactive: o.interactive ?? true, spin: o.spin ?? true, animateIn: o.animateIn ?? true };
+    this.el = o.elevation ?? 0.5;
+    this.opt = { pad: o.pad ?? 1.08, interactive: o.interactive ?? true, spin: o.spin ?? true, animateIn: o.animateIn ?? true };
     this.az = o.az ?? 0.62;
     this.still = reducedMotion();
 
@@ -226,6 +234,7 @@ export class WorldStage extends PixelStage {
   setWorld(w: World): World {
     const now = performance.now() / 1000;
     const animate = !this.still && (this.world !== null || this.opt.animateIn);
+    const first = this.world === null;
     this.world = w;
 
     // --- solid voxels: diff against the last world
@@ -312,9 +321,14 @@ export class WorldStage extends PixelStage {
     this.tgtC = w.motion.cloud;
     this.warmthWant = w.warmth;
     this.plainWant = w.plainSky ? 1 : 0;
-    this.wantX = w.frame.x;
-    this.wantY = w.frame.y;
-    this.wantZoom = w.frame.zoom;
+    this.frameWorld(w);
+    if (first) {
+      // the very first world: start framed, do not drift in from a default view
+      this.target.set(this.wantX, this.wantY, this.wantZ);
+      this.rad = this.wantRad;
+      this.halfY = this.wantHalfY;
+      this.fitCam();
+    }
 
     if (this.still) this.snap();
     this.viewDirty = true;
@@ -394,8 +408,9 @@ export class WorldStage extends PixelStage {
     this.spC = this.tgtC;
     this.warmthShown = this.warmthWant;
     this.plainShown = this.plainWant;
-    this.target.set(this.wantX, this.wantY, this.target.z);
-    this.zoom = this.wantZoom;
+    this.target.set(this.wantX, this.wantY, this.wantZ);
+    this.rad = this.wantRad;
+    this.halfY = this.wantHalfY;
     this.setPaletteFor(this.warmthShown, this.plainShown);
     this.recolorAll();
     this.writeSolid(1e9);
@@ -435,11 +450,43 @@ export class WorldStage extends PixelStage {
     });
   }
 
+  /** Work out where the camera should look and how big the view must be for this world. */
+  private frameWorld(w: World) {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y1 = -1e9;
+    for (const v of w.voxels) {
+      if (v.x < x0) x0 = v.x;
+      if (v.x > x1) x1 = v.x;
+      if (v.z < z0) z0 = v.z;
+      if (v.z > z1) z1 = v.z;
+      if (v.y > y1) y1 = v.y;
+    }
+    if (x0 > x1) { x0 = x1 = z0 = z1 = y1 = 0; }
+    const cx = (x0 + x1) / 2;
+    const cz = (z0 + z1) / 2;
+    let r = 0;
+    for (const v of w.voxels) r = Math.max(r, Math.hypot(v.x - cx, v.z - cz));
+    // top of the tallest thing: terrain, windmill blades, flag. Never below a medium peak so a
+    // flat world does not zoom in hard and then jump back out when peaks are built.
+    let top = y1 + 1;
+    if (w.mill) top = Math.max(top, w.mill.y + 4.2);
+    if (w.flag) top = Math.max(top, w.flag.y + 2);
+    top = Math.max(top, 9);
+    const bottom = -3.5;
+    this.wantX = cx;
+    this.wantZ = cz;
+    this.wantY = (top + bottom) / 2;
+    this.wantRad = r + 1;
+    this.wantHalfY = (top - bottom) / 2;
+  }
+
   private fitCam() {
     if (!this.cssW) return;
     const c = this.cam as THREE.OrthographicCamera;
-    const H = this.opt.view / this.zoom;
     const asp = this.cssW / this.cssH;
+    // height of the turned island on screen, and its width (a circle, so it never changes)
+    const needH = 2 * (this.rad * Math.sin(this.el) + this.halfY * Math.cos(this.el));
+    const needW = 2 * this.rad;
+    const H = Math.max(needH, needW / asp) * this.opt.pad;
     c.left = (-H * asp) / 2;
     c.right = (H * asp) / 2;
     c.top = H / 2;
@@ -677,11 +724,15 @@ export class WorldStage extends PixelStage {
     const k = still ? 1 : Math.min(1, dt * 3);
     const dx = this.wantX - this.target.x;
     const dy = this.wantY - this.target.y;
-    const dz = this.wantZoom - this.zoom;
-    if (Math.abs(dx) > 0.002 || Math.abs(dy) > 0.002 || Math.abs(dz) > 0.001) {
+    const dz = this.wantZ - this.target.z;
+    const dr = this.wantRad - this.rad;
+    const dh = this.wantHalfY - this.halfY;
+    if (Math.abs(dx) > 0.002 || Math.abs(dy) > 0.002 || Math.abs(dz) > 0.002 || Math.abs(dr) > 0.002 || Math.abs(dh) > 0.002) {
       this.target.x += dx * k;
       this.target.y += dy * k;
-      this.zoom += dz * k;
+      this.target.z += dz * k;
+      this.rad += dr * k;
+      this.halfY += dh * k;
       this.fitCam();
       this.viewDirty = true;
     }

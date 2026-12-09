@@ -47,6 +47,10 @@ export class BombStage extends PixelStage {
   private fbT0 = -10;
   private fbKind: 'coin' | 'puff' | null = null;
   private shownName: ModelName | null = null;
+  private readonly plate: THREE.InstancedMesh;
+  /** Plate top cells on the rim: instance index and angle. */
+  private readonly rim: { i: number; a: number; c: THREE.Color }[] = [];
+  private rimBomb = false;
 
   constructor(canvas: HTMLCanvasElement) {
     super(canvas, { px: 3 });
@@ -71,6 +75,7 @@ export class BombStage extends PixelStage {
     for (const [x, z, c] of cells) {
       m.makeTranslation(x, -0.5, z);
       plate.setMatrixAt(n, m);
+      if (Math.hypot(x, z) > 7.6) this.rim.push({ i: n, a: Math.atan2(z, x), c });
       plate.setColorAt(n++, c);
       m.makeTranslation(x, -1.5, z);
       plate.setMatrixAt(n, m);
@@ -80,6 +85,7 @@ export class BombStage extends PixelStage {
     plate.receiveShadow = true;
     plate.frustumCulled = false;
     this.scene.add(plate);
+    this.plate = plate;
 
     // the item
     this.item = new THREE.InstancedMesh(BOX, lambert(), ITEM_CAP);
@@ -122,10 +128,12 @@ export class BombStage extends PixelStage {
     if (!spec) {
       this.item.count = 0;
       this.shownName = null;
+      this.setHazard(false);
       this.spark = null;
       this.sparkParts.forEach((s) => (s.visible = false));
       return;
     }
+    this.setHazard(spec.kind === 'bomb');
     const name: ModelName = spec.kind === 'bomb' ? 'bomb' : (spec.fruit as ModelName);
     const model = modelFor(name);
     const m = new THREE.Matrix4();
@@ -142,6 +150,19 @@ export class BombStage extends PixelStage {
     this.spark = model.spark;
     this.height = model.height;
     this.shownName = name;
+    this.dirty = true;
+  }
+
+  /** A bomb sits on a rim of black and orange warning stripes. Fruit sit on the calm rim. */
+  private setHazard(on: boolean): void {
+    if (on === this.rimBomb) return;
+    this.rimBomb = on;
+    const P = this.pal;
+    for (const r of this.rim) {
+      const stripe = Math.floor(((r.a + Math.PI) / (Math.PI * 2)) * 16) % 2 === 0;
+      this.plate.setColorAt(r.i, on ? (stripe ? P.ink : P.clay) : r.c);
+    }
+    if (this.plate.instanceColor) this.plate.instanceColor.needsUpdate = true;
     this.dirty = true;
   }
 
@@ -256,6 +277,8 @@ export class BombStage extends PixelStage {
   override dispose(): void {
     this.item.dispose();
     this.puff.dispose();
+    this.plate.dispose();
+    (this.plate.material as THREE.Material).dispose();
     (this.item.material as THREE.Material).dispose();
     (this.puff.material as THREE.Material).dispose();
     this.sparkParts.forEach((s) => (s.material as THREE.Material).dispose());

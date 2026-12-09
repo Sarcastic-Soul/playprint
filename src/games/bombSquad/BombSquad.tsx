@@ -14,10 +14,17 @@ import {
 import './bombSquad.css';
 
 type Phase = 'intro' | 'play' | 'done';
+interface Ripple { x: number; y: number; key: number }
+const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const buzz = (pattern: number | number[]) => {
+  if (typeof navigator.vibrate === 'function' && !reduced()) navigator.vibrate(pattern);
+};
 
 export function BombSquad({ onDone }: BombSquadProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLElement>(null);
+  const rootRef = useRef<HTMLElement>(null);
+  const rippleKey = useRef(0);
   const stageRef = useRef<BombStage | null>(null);
   const phaseRef = useRef<Phase>('intro');
   const t0Ref = useRef(0);
@@ -31,6 +38,7 @@ export function BombSquad({ onDone }: BombSquadProps) {
   const [phase, setPhase] = useState<Phase>('intro');
   const [shown, setShown] = useState<'fruit' | 'bomb' | null>(null);
   const [flash, setFlash] = useState(0);
+  const [ripple, setRipple] = useState<Ripple | null>(null);
   const [noGL, setNoGL] = useState(false);
 
   useEffect(() => {
@@ -80,7 +88,7 @@ export function BombSquad({ onDone }: BombSquadProps) {
     setPhase('play');
   }, [present]);
 
-  const tap = useCallback((eventTs: number) => {
+  const tap = useCallback((eventTs: number, at?: { x: number; y: number }) => {
     if (phaseRef.current !== 'play') return;
     const now = performance.now();
     const log = logRef.current;
@@ -88,12 +96,18 @@ export function BombSquad({ onDone }: BombSquadProps) {
     if (log.length) t = Math.max(t, log[log.length - 1].t);
     if (t >= END_MS) return; // the engine rejects taps after the end
     log.push({ t });
+    // Every counted tap answers at once, even one that scores nothing.
+    const box = rootRef.current?.getBoundingClientRect();
+    setRipple({ x: at && box ? at.x - box.left : (box?.width ?? 0) / 2, y: at && box ? at.y - box.top : (box?.height ?? 0) / 2, key: ++rippleKey.current });
     const i = trialIndexAt(t);
     if (i < 0 || tappedRef.current[i]) return; // only the first tap in a trial gets feedback
     tappedRef.current[i] = true;
     const fb = feedbackFor(TRIALS[i]);
     stageRef.current?.feedback(fb, now / 1000);
-    if (fb === 'puff') setFlash((n) => n + 1);
+    if (fb === 'puff') {
+      setFlash((n) => n + 1);
+      buzz([30, 30, 20]);
+    } else buzz(8);
   }, []);
 
   // The scene lives in a canvas we create, so unmounting frees WebGL.
@@ -162,7 +176,7 @@ export function BombSquad({ onDone }: BombSquadProps) {
   const playing = phase === 'play';
 
   return (
-    <section className="bs" aria-label="Bomb Squad">
+    <section className="bs" aria-label="Bomb Squad" ref={rootRef}>
       <button
         type="button"
         className="bs-zone"
@@ -170,7 +184,7 @@ export function BombSquad({ onDone }: BombSquadProps) {
         tabIndex={playing ? 0 : -1}
         onPointerDown={(e) => {
           if (!e.isPrimary) return;
-          tap(e.nativeEvent.timeStamp);
+          tap(e.nativeEvent.timeStamp, { x: e.clientX, y: e.clientY });
         }}
       >
         <div className="bs-host" ref={hostRef} />
@@ -184,24 +198,30 @@ export function BombSquad({ onDone }: BombSquadProps) {
 
       <header className="bs-top">
         <h1 className="display">Bomb squad</h1>
-        <span className="bs-legend">
+        <span className={`bs-legend${phase === 'play' && shown ? ` on-${shown}` : ''}`} aria-hidden={phase === 'intro'}>
           <span className="go"><Cherries weight="fill" aria-hidden="true" /> Tap</span>
           <span className="no"><Bomb weight="fill" aria-hidden="true" /> Don't</span>
         </span>
       </header>
-      <i className="bs-bar" aria-hidden="true"><b ref={barRef} /></i>
 
       <p className="bs-hint" aria-hidden={!playing}>
+        <i className="bs-bar" aria-hidden="true"><b ref={barRef} /></i>
         <HandTap weight="bold" aria-hidden="true" />
         {playing ? 'Tap anywhere, or press Space.' : ''}
       </p>
 
+      {ripple && <span key={ripple.key} className="bs-ripple" style={{ left: ripple.x, top: ripple.y }} aria-hidden="true" />}
+
       {flash > 0 && <div key={flash} className="bs-flash" aria-hidden="true" />}
 
       {phase === 'intro' && (
-        <div className="bs-intro panel" role="group" aria-label="How to play">
-          <span className="kicker">{N_TRIALS} items, about 20 s</span>
-          <p className="bs-rule">{RULE_LINE}</p>
+        <div className="bs-intro panel" role="group" aria-label={`How to play. ${RULE_LINE}`}>
+          <span className="kicker">Game 2 of 4</span>
+          <ul className="bs-rules">
+            <li className="go"><Cherries weight="fill" aria-hidden="true" /><b>Fruit</b><span>Tap it</span></li>
+            <li className="no"><Bomb weight="fill" aria-hidden="true" /><b>Bomb</b><span>Never tap</span></li>
+          </ul>
+          <p className="bs-fine">It speeds up. {N_TRIALS} items, about 20 s.</p>
           <button type="button" className="btn" onClick={start} autoFocus>
             <Play weight="fill" size={26} aria-hidden="true" />
             Start

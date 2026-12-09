@@ -18,6 +18,12 @@ export const radiusFor = (pumps: number): number => START_R + R_PER_PUMP * Math.
 
 export const RULE_LINE = 'Each pump adds a coin. Cash out before the balloon pops. Balloons pop somewhere between 1 and 16 pumps.';
 
+/** Short line under the controls while playing. */
+export const HINT_LINE = 'Pump to earn coins. Cash out to keep them.';
+/** How long the POP flash and the button press light stay on. */
+export const POP_FX_MS = 320;
+export const PRESS_MS = 110;
+
 export const popMessage = (): string => 'Popped! 0 coins from this one';
 export const cashMessage = (coins: number): string => `Banked ${coins} ${coins === 1 ? 'coin' : 'coins'}`;
 

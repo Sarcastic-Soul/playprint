@@ -35,10 +35,11 @@ export interface PocketWorldProps {
   ref?: Ref<PocketWorldHandle>;
 }
 
+// el: camera elevation in radians (lower = more like a diorama). pad: room around the island.
 const SIZES = {
-  hero: { w: '100%', h: 420, px: 3, view: 27, az: 0.62 },
-  full: { w: '100%', h: 460, px: 3, view: 27, az: 0.55 },
-  mini: { w: 128, h: 128, px: 2, view: 25, az: 0.9 },
+  hero: { w: '100%', h: 420, px: 3, el: 0.5, pad: 1.03, az: 0.62 },
+  full: { w: '100%', h: 460, px: 3, el: 0.4, pad: 1.04, az: 0.55 },
+  mini: { w: 128, h: 128, px: 2, el: 0.5, pad: 1.04, az: 0.9 },
 } as const;
 
 export function PocketWorld({
@@ -69,7 +70,7 @@ export function PocketWorld({
     el.appendChild(canvas);
     let s: WorldStage | null = null;
     try {
-      s = new WorldStage(canvas, { px: cfg.px, view: size === 'full' && labels ? cfg.view + 3 : cfg.view, az: az ?? cfg.az, interactive: canInteract, spin, animateIn });
+      s = new WorldStage(canvas, { px: cfg.px, elevation: cfg.el, pad: cfg.pad, az: az ?? cfg.az, interactive: canInteract, spin, animateIn });
       s.setWorld(world);
       setFailed(false);
     } catch (e) {
@@ -85,7 +86,7 @@ export function PocketWorld({
     };
     // the world is applied by the effect below; only these settings need a new stage
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [size, canInteract, spin, animateIn, labels, az]);
+  }, [size, canInteract, spin, animateIn, az]);
 
   useEffect(() => {
     if (stage && stage.world !== world) stage.setWorld(world);
@@ -117,6 +118,13 @@ export function PocketWorld({
 }
 
 // ------------------------------------------------------------------ labels
+//
+// Four tags sit in the four corners of the box. Each leader line is built from at most two
+// straight, axis-aligned pieces (one bend) and ends in a square pin on the feature. For every
+// tag and corner we keep the three cheapest routes, then pick the corner assignment and routes
+// with the lowest total cost. Cost is line length plus heavy penalties for crossing another
+// line, running through another tag, or running over the island body (checked against a
+// coarse map of where the voxels are on screen).
 
 type Slot = { left: boolean; top: boolean };
 const SLOTS: Slot[] = [
@@ -127,23 +135,27 @@ const SLOTS: Slot[] = [
 ];
 const MARGIN = 8;
 const INK = '#2B1F1C';
+const CELL = 4; // px per cell of the island map
+const KEEP = 3; // routes kept per tag and corner
 
 interface Seg { x1: number; y1: number; x2: number; y2: number }
+interface Rect { l: number; r: number; t: number; b: number }
 interface Route { segs: Seg[]; d: string; px: number; py: number; cost: number }
 
-const segRect = (s: Seg, pad: number) => ({
+const segRect = (s: Seg, pad: number): Rect => ({
   l: Math.min(s.x1, s.x2) - pad, r: Math.max(s.x1, s.x2) + pad,
   t: Math.min(s.y1, s.y2) - pad, b: Math.max(s.y1, s.y2) + pad,
 });
-const overlap = (a: { l: number; r: number; t: number; b: number }, b: { l: number; r: number; t: number; b: number }) =>
-  a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+// the pieces are axis-aligned, so a padded box test is exact
+const overlap = (a: Rect, b: Rect) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 function LabelLayer({ stage, world }: { stage: WorldStage; world: World }) {
   const labels = useMemo(() => worldLabels(world), [world]);
   const tagEls = useRef<(HTMLDivElement | null)[]>([]);
   const pathEls = useRef<(SVGPathElement | null)[]>([]);
   const pinEls = useRef<(SVGRectElement | null)[]>([]);
-  const mem = useRef({ slot: [] as number[], tw: 0, hs: [] as number[], key: '' });
+  const mem = useRef({ slot: [] as number[], tw: 0, hs: [] as number[], key: '', map: new Uint8Array(0) });
 
   useEffect(() => {
     const out = { x: 0, y: 0 };
@@ -165,69 +177,131 @@ function LabelLayer({ stage, world }: { stage: WorldStage; world: World }) {
           return el.offsetHeight;
         });
       }
-      // project candidate anchor points for every label
+
+      // where the island is on screen: a coarse map of the solid voxels
+      const gw = Math.ceil(W / CELL);
+      const gh = Math.ceil(Hh / CELL);
+      if (m.map.length !== gw * gh) m.map = new Uint8Array(gw * gh);
+      const map = m.map;
+      map.fill(0);
+      const cam = stage.cam as { top: number; bottom: number };
+      const ppu = Hh / Math.max(1, cam.top - cam.bottom);
+      const half = Math.max(1, Math.ceil((ppu * 0.6) / CELL));
+      for (const v of world.voxels) {
+        stage.projectInto(v, out);
+        const cx = Math.floor(out.x / CELL);
+        const cy = Math.floor(out.y / CELL);
+        for (let yy = Math.max(0, cy - half); yy <= Math.min(gh - 1, cy + half); yy++) {
+          const row = yy * gw;
+          for (let xx = Math.max(0, cx - half); xx <= Math.min(gw - 1, cx + half); xx++) map[row + xx] = 1;
+        }
+      }
+      const onBody = (x: number, y: number) => {
+        const xx = Math.floor(x / CELL);
+        const yy = Math.floor(y / CELL);
+        return xx >= 0 && yy >= 0 && xx < gw && yy < gh && map[yy * gw + xx] === 1;
+      };
+
       const cands: { x: number; y: number }[][] = labels.map((l) => candidates(world, l).map((p) => {
         stage.projectInto(p, out);
         return { x: out.x, y: out.y };
       }));
-      const rect = (slot: Slot, h: number) => {
+      const rect = (slot: Slot, h: number): Rect => {
         const l = slot.left ? MARGIN : W - MARGIN - tw;
         const t = slot.top ? MARGIN : Hh - MARGIN - h;
         return { l, r: l + tw, t, b: t + h };
       };
-      const route = (i: number, si: number): Route => {
-        const slot = SLOTS[si];
-        const h = m.hs[i];
-        const tr = rect(slot, h);
-        const cy = (tr.t + tr.b) / 2;
-        let best: Route | null = null;
-        for (const p of cands[i]) {
-          let segs: Seg[];
-          if (p.x >= tr.l - 4 && p.x <= tr.r + 4) {
-            const y0 = slot.top ? tr.b : tr.t;
-            segs = [{ x1: p.x, y1: y0, x2: p.x, y2: p.y }];
-          } else {
-            const x0 = p.x > tr.r ? tr.r : tr.l;
-            segs = [{ x1: x0, y1: cy, x2: p.x, y2: cy }, { x1: p.x, y1: cy, x2: p.x, y2: p.y }];
-          }
-          let len = 0;
-          for (const s of segs) len += Math.abs(s.x2 - s.x1) + Math.abs(s.y2 - s.y1);
-          if (!best || len < best.cost) {
-            const d = segs.map((s, k) => `${k ? 'L' : 'M'}${Math.round(s.x1)} ${Math.round(s.y1)}${k === segs.length - 1 ? ` L${Math.round(s.x2)} ${Math.round(s.y2)}` : ''}`).join(' ');
-            best = { segs, d, px: p.x, py: p.y, cost: len };
+
+      const cost = (segs: Seg[], px: number, py: number, own: Rect): number => {
+        let c = 0;
+        let bodyHits = 0;
+        for (const s of segs) {
+          const len = Math.abs(s.x2 - s.x1) + Math.abs(s.y2 - s.y1);
+          c += len;
+          const steps = Math.max(1, Math.round(len / CELL));
+          for (let k = 0; k <= steps; k++) {
+            const x = s.x1 + ((s.x2 - s.x1) * k) / steps;
+            const y = s.y1 + ((s.y2 - s.y1) * k) / steps;
+            if (Math.hypot(x - px, y - py) > 16 && onBody(x, y)) bodyHits++; // the last stretch is on the feature itself
           }
         }
-        return best ?? { segs: [], d: '', px: -99, py: -99, cost: 0 };
+        c += (segs.length - 1) * 40 + bodyHits * 5;
+        if (px > own.l - 6 && px < own.r + 6 && py > own.t - 6 && py < own.b + 6) c += 2000; // pin hidden under its tag
+        if (px < 6 || py < 6 || px > W - 6 || py > Hh - 6) c += 500;
+        return c;
       };
 
-      // try every way to put the labels in the four corners, keep the cheapest
+      const build = (segs: Seg[], px: number, py: number, own: Rect): Route => ({
+        segs, px, py, cost: cost(segs, px, py, own),
+        d: segs.map((s, k) => `${k ? 'L' : 'M'}${Math.round(s.x1)} ${Math.round(s.y1)}${k === segs.length - 1 ? ` L${Math.round(s.x2)} ${Math.round(s.y2)}` : ''}`).join(' '),
+      });
+
+      /** Cheapest few routes from the tag in this corner to any of the label's anchors. */
+      const routesFor = (i: number, si: number): Route[] => {
+        const tr = rect(SLOTS[si], m.hs[i]);
+        const all: Route[] = [];
+        for (const p of cands[i]) {
+          const inside = p.x >= tr.l && p.x <= tr.r && p.y >= tr.t && p.y <= tr.b;
+          if (inside) { all.push({ segs: [], d: '', px: p.x, py: p.y, cost: 1e6 }); continue; }
+          if (p.x < tr.l || p.x > tr.r) {
+            // out of the side, along, then down or up to the pin
+            const x0 = p.x > tr.r ? tr.r : tr.l;
+            const ys = clamp(p.y, tr.t + 8, tr.b - 8);
+            const segs: Seg[] = [{ x1: x0, y1: ys, x2: p.x, y2: ys }];
+            if (Math.abs(ys - p.y) > 0.5) segs.push({ x1: p.x, y1: ys, x2: p.x, y2: p.y });
+            all.push(build(segs, p.x, p.y, tr));
+          }
+          if (p.y < tr.t || p.y > tr.b) {
+            // out of the top or bottom, along the side, then across to the pin
+            const y0 = p.y > tr.b ? tr.b : tr.t;
+            const xs = clamp(p.x, tr.l + 10, tr.r - 10);
+            const segs: Seg[] = [{ x1: xs, y1: y0, x2: xs, y2: p.y }];
+            if (Math.abs(xs - p.x) > 0.5) segs.push({ x1: xs, y1: p.y, x2: p.x, y2: p.y });
+            all.push(build(segs, p.x, p.y, tr));
+          }
+        }
+        all.sort((a, b) => a.cost - b.cost);
+        const keep: Route[] = [];
+        for (const r of all) {
+          if (keep.length >= KEEP) break;
+          if (keep.some((k) => k.d === r.d)) continue;
+          keep.push(r);
+        }
+        return keep;
+      };
+      const table: Route[][][] = labels.map((_, i) => SLOTS.map((_s, si) => routesFor(i, si)));
+      const rects: Rect[][] = labels.map((_, i) => SLOTS.map((s) => rect(s, m.hs[i])));
+
+      // try every corner assignment and route mix, keep the cheapest
       let bestCost = Infinity;
       let bestAssign: number[] = [];
       let bestRoutes: Route[] = [];
       const assign: number[] = [];
       const routes: Route[] = [];
       const taken = [false, false, false, false];
+      const pairCost = (a: number, b: number): number => {
+        let c = 0;
+        const trb = rects[b][assign[b]];
+        const tra = rects[a][assign[a]];
+        const grow = (r: Rect, p: number): Rect => ({ l: r.l - p, r: r.r + p, t: r.t - p, b: r.b + p });
+        for (const s of routes[a].segs) {
+          const sr = segRect(s, 1);
+          if (overlap(sr, grow(trb, 3))) c += 3000; // line runs through another tag
+          for (const s2 of routes[b].segs) if (overlap(sr, segRect(s2, 3))) c += 3000; // lines cross or touch
+        }
+        for (const s of routes[b].segs) if (overlap(segRect(s, 1), grow(tra, 3))) c += 3000;
+        return c;
+      };
       const rec = (i: number) => {
         if (i === n) {
-          let cost = 0;
+          let total = 0;
           for (let a = 0; a < n; a++) {
-            cost += routes[a].cost;
-            if (m.slot[a] === assign[a]) cost -= 50; // stick with the last layout
-            const tra = rect(SLOTS[assign[a]], m.hs[a]);
-            for (let b = 0; b < n; b++) {
-              if (b === a) continue;
-              const trb = rect(SLOTS[assign[b]], m.hs[b]);
-              for (const s of routes[a].segs) {
-                const sr = segRect(s, 1);
-                if (overlap(sr, { l: trb.l - 2, r: trb.r + 2, t: trb.t - 2, b: trb.b + 2 })) cost += 600; // line through another tag
-                if (b > a) for (const s2 of routes[b].segs) if (overlap(sr, segRect(s2, 2))) cost += 500; // lines crossing
-              }
-            }
-            // the dot hides under its own tag
-            if (routes[a].px > tra.l && routes[a].px < tra.r && routes[a].py > tra.t && routes[a].py < tra.b) cost += 400;
+            total += routes[a].cost;
+            if (m.slot[a] === assign[a]) total -= 60; // stick with the last layout
+            for (let b = a + 1; b < n; b++) total += pairCost(a, b);
           }
-          if (cost < bestCost) {
-            bestCost = cost;
+          if (total < bestCost) {
+            bestCost = total;
             bestAssign = assign.slice();
             bestRoutes = routes.slice();
           }
@@ -237,16 +311,19 @@ function LabelLayer({ stage, world }: { stage: WorldStage; world: World }) {
           if (taken[s]) continue;
           taken[s] = true;
           assign[i] = s;
-          routes[i] = route(i, s);
-          rec(i + 1);
+          for (const r of table[i][s]) {
+            routes[i] = r;
+            rec(i + 1);
+          }
           taken[s] = false;
         }
       };
       rec(0);
+      if (!bestRoutes.length) return;
       m.slot = bestAssign;
 
       for (let i = 0; i < n; i++) {
-        const tr = rect(SLOTS[bestAssign[i]], m.hs[i]);
+        const tr = rects[i][bestAssign[i]];
         const el = tagEls.current[i];
         if (el) el.style.transform = `translate(${tr.l}px, ${tr.t}px)`;
         pathEls.current[i]?.setAttribute('d', bestRoutes[i].d);
@@ -259,7 +336,15 @@ function LabelLayer({ stage, world }: { stage: WorldStage; world: World }) {
     };
     stage.onView = layout;
     layout();
+    // tag heights change when the web fonts arrive
+    let live = true;
+    document.fonts?.ready.then(() => {
+      if (!live) return;
+      mem.current.tw = 0;
+      layout();
+    });
     return () => {
+      live = false;
       if (stage.onView === layout) stage.onView = null;
     };
   }, [stage, world, labels]);
@@ -279,8 +364,8 @@ function LabelLayer({ stage, world }: { stage: WorldStage; world: World }) {
           key={l.id}
           ref={(e) => { tagEls.current[i] = e; }}
           style={{
-            position: 'absolute', left: 0, top: 0, width: 120, padding: '3px 8px 4px',
-            background: 'var(--paper-3)', border: '3px solid var(--ink)',
+            position: 'absolute', left: 0, top: 0, width: 120, boxSizing: 'border-box', padding: '3px 8px 4px',
+            background: 'var(--paper-3)', border: '3px solid var(--ink)', overflowWrap: 'anywhere',
             font: '500 11.5px/1.2 var(--mono)', color: 'var(--ink)',
           }}
         >
