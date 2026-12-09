@@ -118,13 +118,13 @@ const smooth = (a: number, b: number, v: number) => {
 };
 const unit = (v: number) => (Number.isFinite(v) ? clamp(v, 0, 1) : 0.5);
 
-function hashString(s: string): number {
+export function hashString(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h | 0;
 }
 
-function makeNoise(salt: number) {
+export function makeNoise(salt: number) {
   const hash2 = (i: number, j: number, s: number): number => {
     let x = Math.imul(i | 0, 374761393) ^ Math.imul(j | 0, 668265263) ^ Math.imul((s + salt) | 0, 1274126177);
     x = Math.imul(x ^ (x >>> 13), 1274126177);
