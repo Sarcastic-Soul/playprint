@@ -86,7 +86,7 @@
   .app.result .result-foot { padding: 8px 24px 32px; }
 
   /* Shared-link loading and not-found screens. */
-  .app:not(.home):not(.say):not(.game):not(.card-screen):not(.result) { display: grid; align-content: center; justify-items: center; text-align: center; }
-  .app:not(.home):not(.say):not(.game):not(.card-screen):not(.result) .screen-head { justify-items: center; }
-  .app:not(.home):not(.say):not(.game):not(.card-screen):not(.result) .actions { width: 420px; }
+  .app.notice { display: grid; align-content: center; justify-items: center; text-align: center; }
+  .app.notice .screen-head { justify-items: center; }
+  .app.notice .actions { width: 420px; }
 }

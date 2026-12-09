@@ -93,3 +93,13 @@
 .result-foot a { color: var(--ink); }
 .verified { display: inline-flex; align-items: center; gap: 6px; }
 .caption-read { margin: 20px 16px 0; font-size: 28px; line-height: 1.05; }
+.stamps { margin: 14px 16px 0; display: grid; gap: 8px; }
+.stamp-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.stamp-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; cursor: pointer;
+  background: var(--paper-3); border: 3px solid var(--ink); font-weight: 700; border-radius: 22px;
+}
+.stamp-btn b { font: 500 13px var(--mono); }
+.stamp-btn.on { background: var(--accent); }
+.stamp-btn:disabled { cursor: default; }
+.stamp-btn:disabled:not(.on) { opacity: 0.6; }

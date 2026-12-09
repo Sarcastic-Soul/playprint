@@ -5,6 +5,9 @@ import { useMemo, useRef, useState } from 'react';
 import { ArrowCounterClockwise, CheckCircle, DownloadSimple, PencilSimple, ShareNetwork, Sparkle } from '@phosphor-icons/react';
 import { scoreRun, type RunLog, type RunResult } from '../engine';
 import { PocketWorld } from '../world/PocketWorld';
+import { HomeView, type HomeViewHandle } from '../home/HomeView';
+import type { HomeDesign } from '../home/types';
+import type { Stamp, Stamps } from '../lib/backend';
 import { cardsFor } from './cards';
 import { GameCard } from './GameCard';
 
@@ -25,11 +28,15 @@ const RESEARCH_URL = 'https://github.com/Sarcastic-Soul/playprint/tree/main/docs
 export type ResultMode =
   | { kind: 'own' }
   | { kind: 'example' }
-  | { kind: 'shared'; storedResult: RunResult; caption: string; shown: boolean[] };
+  | { kind: 'shared'; id: string; storedResult: RunResult; caption: string; shown: boolean[]; stamps: Stamps };
 
-export function Result({ run, mode, caption: initialCaption = '', onPlayAgain }: {
+const STAMP_LABEL: Record<Stamp, string> = { wave: 'Wave', heart: 'Love it', cozy: 'Cozy', wow: 'Wow', sun: 'Sunny' };
+
+export function Result({ run, mode, home = null, caption: initialCaption = '', onPlayAgain }: {
   run: RunLog;
   mode: ResultMode;
+  /** The home built on the land, if any (older shared runs have none). */
+  home?: HomeDesign | null;
   caption?: string;
   onPlayAgain: () => void;
 }) {
@@ -42,28 +49,31 @@ export function Result({ run, mode, caption: initialCaption = '', onPlayAgain }:
   const [busy, setBusy] = useState(false);
   const saved = useRef<{ key: string; id: string } | null>(null);
   const worldRef = useRef<HTMLDivElement>(null);
+  const homeRef = useRef<HomeViewHandle>(null);
 
   // A shared world is re-scored here from its log; it should match what the
   // server stored when it verified the run.
   const matchesServer = mode.kind === 'shared' && canonical(mode.storedResult.scores) === canonical(result.scores);
 
   const bands = cards.filter((c, i) => shown[i] && c.band).map((c) => c.band).join(', ');
-  const shareText = `${caption ? `"${caption}" ` : ''}My Playprint world: ${bands}. Built from 90 seconds of play.`;
+  const shareText = home
+    ? `${caption ? `"${caption}" ` : ''}Come visit my Playprint home. My play picked the land: ${bands}.`
+    : `${caption ? `"${caption}" ` : ''}My Playprint world: ${bands}. Built from 90 seconds of play.`;
 
   /** Save once per caption + card choice, and reuse the link after that. */
   const shareUrl = async (): Promise<string> => {
-    const home = window.location.origin + window.location.pathname;
-    if (mode.kind !== 'own') return home + (mode.kind === 'example' ? '?example' : window.location.search);
-    const key = JSON.stringify([caption, shown]);
-    if (saved.current?.key === key) return `${home}?w=${saved.current.id}`;
+    const base = window.location.origin + window.location.pathname;
+    if (mode.kind !== 'own') return base + (mode.kind === 'example' ? '?example' : window.location.search);
+    const key = JSON.stringify([caption, shown, home]);
+    if (saved.current?.key === key) return `${base}?w=${saved.current.id}`;
     const { saveRun } = await import('../lib/backend');
-    const res = await saveRun(run, caption, shown);
+    const res = await saveRun(run, caption, shown, home);
     if ('error' in res) {
       setStatus(`${res.error}. Sharing a link to the app instead.`);
-      return home;
+      return base;
     }
     saved.current = { key, id: res.id };
-    return `${home}?w=${res.id}`;
+    return `${base}?w=${res.id}`;
   };
 
   const share = async () => {
@@ -86,15 +96,28 @@ export function Result({ run, mode, caption: initialCaption = '', onPlayAgain }:
   };
 
   const download = () => {
-    const png = worldRef.current?.querySelector('canvas')?.toDataURL('image/png');
+    const png = home ? homeRef.current?.toPNG() : worldRef.current?.querySelector('canvas')?.toDataURL('image/png');
     if (!png) return setStatus('Could not capture the image.');
     const a = document.createElement('a');
     a.href = png;
-    a.download = 'playprint-world.png';
+    a.download = home ? 'playprint-home.png' : 'playprint-world.png';
     a.click();
   };
 
-  const kicker = { own: 'Your world', example: 'Example result', shared: 'A shared world' }[mode.kind];
+  const noun = home ? 'home' : 'world';
+  const kicker = { own: `Your ${noun}`, example: 'Example result', shared: `A shared ${noun}` }[mode.kind];
+  const [stamps, setStamps] = useState<Stamps | null>(mode.kind === 'shared' ? mode.stamps : null);
+  const stampKey = mode.kind === 'shared' ? `pp-stamp-${mode.id}` : '';
+  const [stamped, setStamped] = useState<string | null>(() => (stampKey ? localStorage.getItem(stampKey) : null));
+  const leaveStamp = async (k: Stamp) => {
+    if (mode.kind !== 'shared' || stamped) return;
+    setStamped(k);
+    localStorage.setItem(stampKey, k);
+    setStamps((s) => (s ? { ...s, [k]: s[k] + 1 } : s));
+    const { stampRun } = await import('../lib/backend');
+    const next = await stampRun(mode.id, k);
+    if (next) setStamps(next);
+  };
 
   return (
     <main className="app result">
@@ -104,21 +127,36 @@ export function Result({ run, mode, caption: initialCaption = '', onPlayAgain }:
         {mode.kind === 'shared' && (
           <p className="small soft verified">
             <CheckCircle weight="bold" size={16} aria-hidden />
-            {matchesServer ? 'Checked by the server: this world came from a real play.' : 'Re-scored in your browser.'}
+            {matchesServer ? `Checked by the server: this ${noun} came from a real play.` : 'Re-scored in your browser.'}
           </p>
         )}
       </header>
 
       <div className="result-world" ref={worldRef}>
-        <PocketWorld params={result.portrait} built={ALL_BUILT} size="full" style={FILL} labels interactive ariaLabel={`Pocket world. ${cards.map((c) => `${c.game} built ${c.part}: ${c.band ?? 'no result'}`).join('. ')}.`} />
+        {home ? (
+          <HomeView ref={homeRef} params={result.portrait} seed={run.seed} design={home} startWalking={mode.kind === 'shared'} ariaLabel={`${caption ? `${caption}. ` : ''}A home built on land picked by play.`} />
+        ) : <PocketWorld params={result.portrait} built={ALL_BUILT} size="full" style={FILL} labels interactive ariaLabel={`Pocket world. ${cards.map((c) => `${c.game} built ${c.part}: ${c.band ?? 'no result'}`).join('. ')}.`} />}
       </div>
+
+      {stamps && (
+        <div className="stamps" role="group" aria-label="Leave a stamp">
+          <span className="tag">{stamped ? 'Thanks for visiting' : 'Leave a stamp'}</span>
+          <div className="stamp-row">
+            {(Object.keys(STAMP_LABEL) as Stamp[]).map((k) => (
+              <button key={k} className={`stamp-btn ${stamped === k ? 'on' : ''}`} disabled={!!stamped} onClick={() => leaveStamp(k)} aria-label={`${STAMP_LABEL[k]}, ${stamps[k]} so far`}>
+                <span>{STAMP_LABEL[k]}</span> <b>{stamps[k]}</b>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {readOnly ? (
         caption && <p className="caption-read display">"{caption}"</p>
       ) : (
         <label className="caption">
           <span className="tag"><PencilSimple weight="bold" size={14} aria-hidden /> Your caption</span>
-          <input className="display" value={caption} maxLength={80} placeholder="Name your world" onChange={(e) => setCaption(e.target.value)} />
+          <input className="display" value={caption} maxLength={80} placeholder={home ? 'Name your home' : 'Name your world'} onChange={(e) => setCaption(e.target.value)} />
         </label>
       )}
 
@@ -137,7 +175,7 @@ export function Result({ run, mode, caption: initialCaption = '', onPlayAgain }:
 
       <div className="actions">
         {readOnly ? (
-          <button className="btn" onClick={onPlayAgain}><Sparkle weight="fill" size={24} aria-hidden /> Build your own world</button>
+          <button className="btn" onClick={onPlayAgain}><Sparkle weight="fill" size={24} aria-hidden /> Build your own {noun}</button>
         ) : (
           <>
             <button className="btn" onClick={share} disabled={busy} aria-busy={busy}>

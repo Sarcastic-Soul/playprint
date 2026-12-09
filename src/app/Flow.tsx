@@ -14,8 +14,13 @@ import { PocketWorld } from '../world/PocketWorld';
 import { pumpItCard, bombSquadCard, splitPotCard, stuckLockCard } from './cards';
 import { GameCard } from './GameCard';
 import { Result } from './Result';
-import { EXAMPLE_CAPTION, EXAMPLE_RUN } from './example';
+import { EXAMPLE_CAPTION, EXAMPLE_RUN, exampleHome } from './example';
 import type { SavedRun } from '../lib/backend';
+import { Builder } from '../home/Builder';
+import { defaultDesign } from '../home/design';
+import { generateLand } from '../home/land';
+import { LandPick } from '../home/LandPick';
+import type { HomeDesign } from '../home/types';
 import './app.css';
 import '../wide.css';
 
@@ -24,6 +29,8 @@ type Step =
   | { kind: 'say' }
   | { kind: 'game'; i: number }
   | { kind: 'card'; i: number }
+  | { kind: 'land' }
+  | { kind: 'build' }
   | { kind: 'result' }
   | { kind: 'example' }
   | { kind: 'shared'; id: string };
@@ -49,6 +56,7 @@ export function Flow() {
   const [seed, setSeed] = useState(newSeed);
   const [say, setSay] = useState<Partial<SayRatings>>({});
   const [run, setRun] = useState<Partial<RunLog>>({});
+  const [home, setHome] = useState<HomeDesign | null>(null);
 
   const scores = useMemo<Partial<Scores>>(() => ({
     pumpIt: run.pumpIt ? scorePumpIt(run.pumpIt) : undefined,
@@ -56,12 +64,15 @@ export function Flow() {
     splitPot: run.splitPot ? scoreSplitPot(run.splitPot) : undefined,
     stuckLock: run.stuckLock ? scoreStuckLock(run.stuckLock) : undefined,
   }), [run]);
+  const params = useMemo(() => portraitParams(scores), [scores]);
+  const made = useMemo(() => (home ? generateLand(params, home.biome, seed) : null), [params, home?.biome, seed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const restart = () => {
     if (window.location.search) window.history.replaceState(null, '', window.location.pathname);
     setSeed(newSeed());
     setSay({});
     setRun({});
+    setHome(null);
     setStep({ kind: 'say' });
   };
 
@@ -167,28 +178,45 @@ export function Flow() {
     return (
       <main className="app card-screen">
         <div className="card-world">
-          <PocketWorld params={portraitParams(scores)} built={builtAfter(i)} size="hero" style={FILL} interactive ariaLabel={`Your world so far. ${card.game} built ${card.part}.`} />
+          <PocketWorld params={params} built={builtAfter(i)} size="hero" style={FILL} interactive ariaLabel={`Your world so far. ${card.game} built ${card.part}.`} />
           <p className="built-line display">{card.game} built {card.part}.</p>
         </div>
         <GameCard card={card} gap={gap} index={i} run={run} />
         <div className="sticky-foot">
-          <button className="btn" onClick={() => go(last ? { kind: 'result' } : { kind: 'game', i: i + 1 })}>
-            {last ? 'See your world' : `Next: ${GAME_NAMES[i + 1]}`} <ArrowRight weight="bold" size={24} aria-hidden />
+          <button className="btn" onClick={() => go(last ? { kind: 'land' } : { kind: 'game', i: i + 1 })}>
+            {last ? 'Find your land' : `Next: ${GAME_NAMES[i + 1]}`} <ArrowRight weight="bold" size={24} aria-hidden />
           </button>
         </div>
       </main>
     );
   }
 
-  if (step.kind === 'result') {
+  if (step.kind === 'land') {
+    return (
+      <LandPick
+        params={params}
+        seed={seed}
+        onPick={(b) => {
+          setHome(defaultDesign(generateLand(params, b, seed).land));
+          go({ kind: 'build' });
+        }}
+      />
+    );
+  }
+
+  if (step.kind === 'build' && home && made) {
+    return <Builder land={made.land} world={made.world} design={home} onChange={setHome} onDone={() => go({ kind: 'result' })} />;
+  }
+
+  if (step.kind === 'result' || step.kind === 'build') {
     const full: RunLog = { engineVersion: ENGINE_VERSION, seed, say: say as SayRatings, ...(run as Omit<RunLog, 'engineVersion' | 'seed' | 'say'>) };
-    return <Result run={full} mode={{ kind: 'own' }} onPlayAgain={restart} />;
+    return <Result run={full} home={home} mode={{ kind: 'own' }} onPlayAgain={restart} />;
   }
 
   // Example result for judges: a bundled run scored by the same engine.
   if (step.kind === 'shared') return <SharedWorld id={step.id} onPlay={restart} />;
 
-  return <Result run={EXAMPLE_RUN} mode={{ kind: 'example' }} caption={EXAMPLE_CAPTION} onPlayAgain={restart} />;
+  return <Result run={EXAMPLE_RUN} home={exampleHome()} mode={{ kind: 'example' }} caption={EXAMPLE_CAPTION} onPlayAgain={restart} />;
 }
 
 /** A world opened from a share link: load it, then show it read-only. */
@@ -204,10 +232,10 @@ function SharedWorld({ id, onPlay }: { id: string; onPlay: () => void }) {
 
   if (state.kind === 'ok') {
     const { run } = state;
-    return <Result run={run.log} mode={{ kind: 'shared', storedResult: run.result, caption: run.caption, shown: run.shown }} onPlayAgain={onPlay} />;
+    return <Result run={run.log} home={run.home} mode={{ kind: 'shared', id: run.id, storedResult: run.result, caption: run.caption, shown: run.shown, stamps: run.stamps }} onPlayAgain={onPlay} />;
   }
   return (
-    <main className="app" aria-busy={state.kind === 'loading'}>
+    <main className="app notice" aria-busy={state.kind === 'loading'}>
       <header className="screen-head">
         <span className="kicker">A shared world</span>
         <h1 className="display">{state.kind === 'loading' ? 'Loading the world...' : 'We could not find that world.'}</h1>
