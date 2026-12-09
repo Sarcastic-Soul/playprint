@@ -2,7 +2,7 @@
 // (used while building each game or the world on its own). Otherwise the
 // main app flow.
 import { lazy, Suspense, type ComponentType } from 'react';
-import { ENGINE_VERSION } from './engine';
+import { Flow } from './app/Flow';
 
 const devModules = import.meta.glob<{ default: ComponentType }>('./dev/*.tsx');
 // Created once at module load, never during render.
@@ -27,10 +27,5 @@ function DevPreview({ name }: { name: string }) {
 export default function App() {
   const dev = new URLSearchParams(window.location.search).get('dev');
   if (dev) return <DevPreview name={dev} />;
-  return (
-    <main className="app" style={{ padding: 24 }}>
-      <h1 className="display">Playprint</h1>
-      <p>Engine v{ENGINE_VERSION}. The flow is being built.</p>
-    </main>
-  );
+  return <Flow />;
 }

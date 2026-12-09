@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BEST_PUMPS, InvalidLogError, POP_POINTS, TRIALS, createRng, partnerAccepts, pumpItBand,
   replayBombSquad, scoreBombSquad, scorePumpIt, scoreRun, scoreSplitPot, scoreStuckLock,
-  trialDuration, trialOnsets, ENGINE_VERSION,
+  trialDuration, trialOnsets, ENGINE_VERSION, sayVsPlayPartial,
   type PumpEvent, type RunLog, type TapEvent,
 } from './index';
 import { probit } from './stats';
@@ -227,5 +227,12 @@ describe('scoreRun', () => {
 
   it('is deterministic: same log, same result', () => {
     expect(scoreRun(structuredClone(log))).toEqual(scoreRun(log));
+  });
+
+  it('Say vs Play works after only the first game (regression)', () => {
+    const pumpIt = scorePumpIt(pumps([11, 12, 3, 10, 9]));
+    const gaps = sayVsPlayPartial(log.say, { pumpIt });
+    expect(gaps[0]?.match).toBe('playHigher');
+    expect(gaps.slice(1)).toEqual([null, null, null]);
   });
 });

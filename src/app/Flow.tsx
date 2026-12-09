@@ -1,0 +1,184 @@
+// The whole ~90 s flow: home -> notice + Say sliders -> 4 games, each
+// followed by a card where the world grows -> finish and share.
+import { useMemo, useState } from 'react';
+import { ArrowRight, Play, Eye } from '@phosphor-icons/react';
+import {
+  ENGINE_VERSION, SAY_PROMPTS, portraitParams, sayVsPlayPartial, scoreBombSquad, scorePumpIt, scoreSplitPot, scoreStuckLock,
+  type RunLog, type SayRatings, type Scores, type Trait,
+} from '../engine';
+import { PumpIt } from '../games/pumpIt/PumpIt';
+import { BombSquad } from '../games/bombSquad/BombSquad';
+import { SplitPot } from '../games/splitPot/SplitPot';
+import { StuckLock } from '../games/stuckLock/StuckLock';
+import { PocketWorld } from '../world/PocketWorld';
+import { pumpItCard, bombSquadCard, splitPotCard, stuckLockCard } from './cards';
+import { GameCard } from './GameCard';
+import { Result } from './Result';
+import { EXAMPLE_CAPTION, EXAMPLE_RUN } from './example';
+import './app.css';
+
+type Step =
+  | { kind: 'home' }
+  | { kind: 'say' }
+  | { kind: 'game'; i: number }
+  | { kind: 'card'; i: number }
+  | { kind: 'result' }
+  | { kind: 'example' };
+
+const TRAITS: Trait[] = ['risk', 'impulse', 'fairness', 'persistence'];
+const GAME_NAMES = ['Pump It', 'Bomb Squad', 'Split the Pot', 'The Stuck Lock'];
+const DEMO_PARAMS = { shape: 0.72, texture: 0.25, warmth: 0.6, edge: 0.4, motion: 0.8 };
+const ALL_BUILT = { shape: true, texture: true, color: true, motion: true };
+const FILL = { width: '100%', height: '100%' };
+
+const builtAfter = (i: number) => ({ shape: i >= 0, texture: i >= 1, color: i >= 2, motion: i >= 3 });
+
+function newSeed(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : String(Math.random()).slice(2);
+}
+
+export function Flow() {
+  const [step, setStep] = useState<Step>(() =>
+    new URLSearchParams(window.location.search).has('example') ? { kind: 'example' } : { kind: 'home' },
+  );
+  const [seed, setSeed] = useState(newSeed);
+  const [say, setSay] = useState<Partial<SayRatings>>({});
+  const [run, setRun] = useState<Partial<RunLog>>({});
+
+  const scores = useMemo<Partial<Scores>>(() => ({
+    pumpIt: run.pumpIt ? scorePumpIt(run.pumpIt) : undefined,
+    bombSquad: run.bombSquad ? scoreBombSquad(run.bombSquad) : undefined,
+    splitPot: run.splitPot ? scoreSplitPot(run.splitPot) : undefined,
+    stuckLock: run.stuckLock ? scoreStuckLock(run.stuckLock) : undefined,
+  }), [run]);
+
+  const restart = () => {
+    setSeed(newSeed());
+    setSay({});
+    setRun({});
+    setStep({ kind: 'say' });
+  };
+
+  const go = (s: Step) => {
+    setStep(s);
+    window.scrollTo({ top: 0 });
+  };
+
+  if (step.kind === 'home') {
+    return (
+      <main className="app home">
+        <div className="home-hero">
+          <PocketWorld params={DEMO_PARAMS} built={ALL_BUILT} size="hero" style={FILL} interactive ariaLabel="An example pocket world: an island with peaks, tidy rows, a bridge and a windmill" />
+          <h1 className="display home-title"><span>Your play builds</span><br /><span>a tiny world.</span></h1>
+          <span className="sticker display">90<small>sec</small></span>
+        </div>
+        <div className="home-body">
+          <p className="lede">
+            Rate yourself, play 4 tiny games, and watch your moves build a pocket world. Every part of it links back to what you did and the research behind it.
+          </p>
+          <button className="btn" onClick={() => go({ kind: 'say' })}>
+            <Play weight="fill" size={24} aria-hidden /> Play (90 s)
+          </button>
+          <button className="link" onClick={() => go({ kind: 'example' })}>
+            <Eye weight="bold" size={18} aria-hidden /> See an example result
+          </button>
+          <p className="small soft">For fun and reflection. Not a personality test or a diagnosis. No sign-up.</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (step.kind === 'say') {
+    const done = TRAITS.every((t) => say[t] !== undefined);
+    return (
+      <main className="app say">
+        <header className="screen-head">
+          <span className="kicker">Before you play</span>
+          <h1 className="display">How do you see yourself?</h1>
+          <p className="small soft">One tap each. Then 4 tiny games. Some challenges may be impossible, and you can stop any of them whenever you like.</p>
+        </header>
+        <ol className="sliders">
+          {TRAITS.map((t) => (
+            <li key={t} className="slider">
+              <p id={`say-${t}`} className="slider-q">{SAY_PROMPTS[t].prompt}</p>
+              <div className="cells" role="radiogroup" aria-labelledby={`say-${t}`}>
+                {Array.from({ length: 11 }, (_, v) => (
+                  <button
+                    key={v}
+                    role="radio"
+                    aria-checked={say[t] === v}
+                    aria-label={`${v} of 10`}
+                    className={`cell ${say[t] !== undefined && v <= say[t]! ? 'on' : ''} ${say[t] === v ? 'picked' : ''}`}
+                    onClick={() => setSay((s) => ({ ...s, [t]: v }))}
+                  />
+                ))}
+              </div>
+              <div className="ends small soft"><span>{SAY_PROMPTS[t].low}</span><span>{SAY_PROMPTS[t].high}</span></div>
+            </li>
+          ))}
+        </ol>
+        <div className="sticky-foot">
+          <button className="btn" disabled={!done} onClick={() => go({ kind: 'game', i: 0 })}>
+            Start the games <ArrowRight weight="bold" size={24} aria-hidden />
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  if (step.kind === 'game') {
+    const next = () => go({ kind: 'card', i: step.i });
+    const progress = (
+      <ol className="progress" aria-label="Game progress">
+        {GAME_NAMES.map((g, i) => (
+          <li key={g} className={i < step.i ? 'done' : i === step.i ? 'now' : ''} aria-current={i === step.i ? 'step' : undefined}>
+            <span className="sr">{g}</span>
+          </li>
+        ))}
+      </ol>
+    );
+    return (
+      <main className="app game">
+        {progress}
+        {step.i === 0 && <PumpIt key={seed + 0} seed={seed} onDone={(log) => { setRun((r) => ({ ...r, pumpIt: log })); next(); }} />}
+        {step.i === 1 && <BombSquad key={seed + 1} seed={seed} onDone={(log) => { setRun((r) => ({ ...r, bombSquad: log })); next(); }} />}
+        {step.i === 2 && <SplitPot key={seed + 2} seed={seed} onDone={(log) => { setRun((r) => ({ ...r, splitPot: log })); next(); }} />}
+        {step.i === 3 && <StuckLock key={seed + 3} seed={seed} onDone={(log) => { setRun((r) => ({ ...r, stuckLock: log })); next(); }} />}
+      </main>
+    );
+  }
+
+  if (step.kind === 'card') {
+    const i = step.i;
+    const card = [
+      () => pumpItCard(scores.pumpIt!),
+      () => bombSquadCard(scores.bombSquad!),
+      () => splitPotCard(scores.splitPot!),
+      () => stuckLockCard(scores.stuckLock!),
+    ][i]();
+    const gap = sayVsPlayPartial(say as SayRatings, scores)[i] ?? undefined;
+    const last = i === 3;
+    return (
+      <main className="app card-screen">
+        <div className="card-world">
+          <PocketWorld params={portraitParams(scores)} built={builtAfter(i)} size="hero" style={FILL} interactive ariaLabel={`Your world so far. ${card.game} built ${card.part}.`} />
+          <p className="built-line display">{card.game} built {card.part}.</p>
+        </div>
+        <GameCard card={card} gap={gap} index={i} run={run} />
+        <div className="sticky-foot">
+          <button className="btn" onClick={() => go(last ? { kind: 'result' } : { kind: 'game', i: i + 1 })}>
+            {last ? 'See your world' : `Next: ${GAME_NAMES[i + 1]}`} <ArrowRight weight="bold" size={24} aria-hidden />
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  if (step.kind === 'result') {
+    const full: RunLog = { engineVersion: ENGINE_VERSION, seed, say: say as SayRatings, ...(run as Omit<RunLog, 'engineVersion' | 'seed' | 'say'>) };
+    return <Result run={full} onPlayAgain={restart} />;
+  }
+
+  // Example result for judges: a bundled run scored by the same engine.
+  return <Result run={EXAMPLE_RUN} example caption={EXAMPLE_CAPTION} onPlayAgain={restart} />;
+}

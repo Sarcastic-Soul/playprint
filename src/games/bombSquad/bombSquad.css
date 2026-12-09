@@ -1,0 +1,59 @@
+/* Bomb Squad layout. The whole scene is the tap zone; text sits on top and lets taps through. */
+.bs {
+  position: relative; height: 100dvh; min-height: 520px; overflow: hidden;
+  background: var(--paper-2); user-select: none; -webkit-user-select: none;
+}
+@media (min-width: 640px) { .bs { height: min(900px, calc(100dvh - 48px)); } }
+
+.bs-zone {
+  position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; margin: 0; border: 0;
+  background: none; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent;
+}
+.bs-zone:focus-visible { outline-offset: -6px; }
+.bs-host { position: absolute; inset: 0; }
+.bs-fallback { position: absolute; inset: 0; display: grid; place-items: center; font-size: 96px; }
+.bs-fallback.bomb { color: var(--ink); background: var(--accent); }
+.bs-fallback.fruit { color: var(--ink); background: var(--paper-3); }
+
+.bs-top {
+  position: absolute; left: 0; right: 0; top: 0; z-index: 3; pointer-events: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px 10px 16px;
+  background: linear-gradient(var(--paper), var(--paper));
+  border-bottom: var(--bw) solid var(--ink);
+}
+.bs-top h1 { font-size: 28px; line-height: 1; text-transform: uppercase; }
+.bs-legend { display: inline-flex; gap: 8px; }
+.bs-legend span {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px;
+  font: 500 12px var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+  border: 3px solid var(--ink);
+}
+.bs-legend svg { width: 18px; height: 18px; }
+.bs-legend .go { background: var(--paper-3); }
+.bs-legend .no { background: var(--ink); color: var(--paper); }
+
+.bs-bar { position: absolute; left: 0; right: 0; top: 63px; z-index: 3; height: 8px; background: var(--ink); pointer-events: none; }
+.bs-bar b { display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; }
+
+.bs-hint {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; pointer-events: none; min-height: 52px;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  font: 700 17px var(--display); font-stretch: 90%; padding: 10px 16px 14px;
+  background: var(--paper); border-top: var(--bw) solid var(--ink);
+}
+.bs-hint svg { width: 24px; height: 24px; flex: none; }
+
+.bs-flash {
+  position: absolute; inset: 0; z-index: 4; pointer-events: none;
+  box-shadow: inset 0 0 0 12px #D05A34, inset 0 0 40px 6px rgba(208, 90, 52, 0.55);
+  animation: bs-flash 0.3s ease-out both;
+}
+@keyframes bs-flash { from { opacity: 1; } to { opacity: 0; } }
+
+.bs-intro {
+  position: absolute; left: 14px; right: 14px; bottom: 74px; z-index: 6;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px 14px 12px;
+}
+.bs-rule { font: 700 21px/1.2 var(--display); font-stretch: 90%; }
+.bs-intro .btn { width: calc(100% - 8px); min-height: 68px; font-size: 28px; }
+.bs-keys { font: 500 12px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); align-self: center; }

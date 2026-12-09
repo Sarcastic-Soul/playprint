@@ -54,18 +54,29 @@ export interface Scores {
   stuckLock: StuckLockScore;
 }
 
-export function sayVsPlay(say: SayRatings, scores: Scores): SayVsPlay[] {
+/**
+ * Say vs Play for each game that has been played so far. Index i matches
+ * game i (risk, impulse, fairness, persistence); unplayed games are null.
+ */
+export function sayVsPlayPartial(say: SayRatings, scores: Partial<Scores>): (SayVsPlay | null)[] {
   const { pumpIt, bombSquad, splitPot, stuckLock } = scores;
-  const fair = compare('fairness', say.fairness, THREE[splitPot.band!]);
-  // Fairness gap rule: only call it a gap if |G - Say*10| >= 20.
-  if (Math.abs(splitPot.offerScore - say.fairness * 10) < 20) fair.match = 'match';
-  else fair.match = splitPot.offerScore > say.fairness * 10 ? 'playHigher' : 'playLower';
+  let fair: SayVsPlay | null = null;
+  if (splitPot) {
+    fair = compare('fairness', say.fairness, THREE[splitPot.band!]);
+    // Fairness gap rule: only call it a gap if |G - Say*10| >= 20.
+    if (Math.abs(splitPot.offerScore - say.fairness * 10) < 20) fair.match = 'match';
+    else fair.match = splitPot.offerScore > say.fairness * 10 ? 'playHigher' : 'playLower';
+  }
   return [
-    compare('risk', say.risk, pumpIt.valid ? RISK_LEVEL[pumpIt.band!] : null),
-    compare('impulse', say.impulse, IMPULSE_LEVEL[bombSquad.band!]),
+    pumpIt ? compare('risk', say.risk, pumpIt.valid ? RISK_LEVEL[pumpIt.band!] : null) : null,
+    bombSquad ? compare('impulse', say.impulse, IMPULSE_LEVEL[bombSquad.band!]) : null,
     fair,
-    compare('persistence', say.persistence, stuckLock.valid ? THREE[stuckLock.band!] : null),
+    stuckLock ? compare('persistence', say.persistence, stuckLock.valid ? THREE[stuckLock.band!] : null) : null,
   ];
+}
+
+export function sayVsPlay(say: SayRatings, scores: Scores): SayVsPlay[] {
+  return sayVsPlayPartial(say, scores) as SayVsPlay[];
 }
 
 /**
