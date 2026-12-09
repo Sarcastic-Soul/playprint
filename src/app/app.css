@@ -37,12 +37,23 @@
 .card-head { position: relative; display: grid; gap: 2px; padding-right: 96px; }
 .card-head h2 { font-size: 32px; text-transform: uppercase; line-height: 1; }
 .stamp { position: absolute; right: -4px; top: -6px; max-width: 108px; text-align: center; font: 800 16px/1.05 var(--display); font-stretch: 85%; text-transform: uppercase; border: 3px solid var(--ink); border-radius: 50%; background: var(--accent); padding: 16px 8px; transform: rotate(-8deg); }
-.say-play { display: grid; grid-template-columns: 1fr 1fr; border-top: 2px dashed var(--ink); border-bottom: 2px dashed var(--ink); padding: 10px 0; gap: 4px 12px; }
-.say-play > div { display: grid; gap: 2px; }
-.say-play strong { font: 700 18px var(--display); }
-.say-play .hl { background: var(--accent); justify-self: start; padding: 0 6px; border: 2px solid var(--ink); }
-.say-play .gap { grid-column: 1 / -1; font-weight: 600; margin-top: 4px; }
-.play { font-weight: 600; }
+.say-line { border-top: 2px dashed var(--ink); padding-top: 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.say-line strong { font: 700 18px var(--display); }
+.say-line .gap { flex-basis: 100%; font-size: 17px; font-weight: 600; }
+.play { font-size: 15px; color: var(--ink-soft); }
+
+/* "See how we got this": details open in place, the card grows smoothly. */
+.more-btn {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 2px;
+  border: 0; border-top: 2px dashed var(--ink); background: none; cursor: pointer;
+  font: 500 13px var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+}
+.more-btn svg { transition: transform 0.2s ease-out; }
+.more-btn[aria-expanded='true'] svg { transform: rotate(180deg); }
+.more-btn:hover { color: var(--ink-soft); }
+.more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.25s ease-out; margin-top: -12px; }
+.more.open { grid-template-rows: 1fr; margin-top: 0; }
+.more-inner { overflow: hidden; display: grid; gap: 12px; min-height: 0; }
 .compare { font-size: 14px; }
 .note { display: flex; gap: 8px; font-size: 14px; background: var(--paper-2); padding: 10px; border-left: 4px solid var(--ink); }
 .note svg { flex: none; margin-top: 2px; }

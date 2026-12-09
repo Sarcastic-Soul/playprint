@@ -71,6 +71,7 @@
   /* Result: the world stays in view on the left while the right column scrolls. */
   .app.result {
     display: grid; grid-template-columns: 1fr var(--side); align-content: start; column-gap: 0;
+    overflow-x: clip; /* hidden would make the frame a scroll box and break the sticky world */
   }
   .app.result > * { grid-column: 2; }
   .app.result > .result-world {
