@@ -17,6 +17,7 @@ import { Result } from './Result';
 import { EXAMPLE_CAPTION, EXAMPLE_RUN } from './example';
 import type { SavedRun } from '../lib/backend';
 import './app.css';
+import '../wide.css';
 
 type Step =
   | { kind: 'home' }

@@ -1,0 +1,91 @@
+/* Laptop and desktop layout. Phones keep the single column from index.css;
+   on wide screens the app opens up: the world or game scene takes the left,
+   text and controls sit in a column on the right. */
+@media (min-width: 900px) and (min-height: 560px) {
+  :root { --frame-h: calc(100dvh - 48px); --side: clamp(380px, 34vw, 460px); }
+
+  .app {
+    max-width: min(1320px, calc(100% - 64px));
+    min-height: var(--frame-h);
+  }
+
+  /* Home: big world left, pitch right. */
+  .app.home { display: grid; grid-template-columns: 1fr var(--side); }
+  .app.home .home-hero { height: var(--frame-h); border-bottom: 0; border-right: 4px solid var(--ink); }
+  .app.home .home-title { top: 32px; left: 32px; font-size: clamp(48px, 5vw, 76px); }
+  .app.home .sticker { top: 24px; right: 28px; width: 92px; height: 92px; font-size: 36px; }
+  .app.home .home-body { align-content: center; padding: 40px 36px; gap: 20px; }
+  .app.home .lede { font-size: 21px; }
+
+  /* Say: question header left, sliders right. */
+  .app.say { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); grid-template-rows: 1fr auto; }
+  .app.say .screen-head { grid-row: 1 / 3; align-content: center; padding: 48px 40px; border-right: 4px solid var(--ink); background: var(--paper-2); }
+  .app.say .screen-head h1 { font-size: clamp(48px, 5vw, 72px); }
+  .app.say .screen-head p { font-size: 16px; max-width: 36ch; }
+  .app.say .sliders { padding: 36px 40px 12px; gap: 26px; align-content: center; }
+  .app.say .sticky-foot { padding: 12px 40px 32px; position: static; background: none; }
+  .app.say .sticky-foot .btn { max-width: 440px; margin-left: auto; }
+
+  /* Games: fill the frame exactly. */
+  .app.game { height: var(--frame-h); min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .app.game .progress { max-width: 520px; padding-bottom: 0; }
+  .app.game .pi, .app.game .bs, .app.game .sp-root, .app.game .sl-root { flex: 1; height: auto; min-height: 0; }
+
+  /* Pump It: balloon left, board and buttons right. */
+  .app.game .pi {
+    display: grid; grid-template-columns: 1fr var(--side);
+    grid-template-rows: auto auto auto 1fr; grid-template-areas: "stage top" "stage board" "stage controls" "stage hint";
+    margin-top: 12px;
+  }
+  .app.game .pi-stage { grid-area: stage; border-bottom: 0; border-right: var(--bw) solid var(--ink); }
+  .app.game .pi-top { grid-area: top; padding: 18px 20px 14px; border-top: var(--bw) solid var(--ink); }
+  .app.game .pi-board { grid-area: board; padding: 16px 20px; }
+  .app.game .pi-controls { grid-area: controls; grid-template-columns: 1fr; padding: 18px 16px 4px; gap: 10px; }
+  .app.game .pi-controls .btn { min-height: 72px; font-size: 26px; }
+  .app.game .pi-hint { grid-area: hint; padding: 10px 22px; font-size: 14px; }
+  /* The intro sits in the right column, so the balloon stays in view. */
+  .app.game .pi-intro { left: auto; right: 16px; width: calc(var(--side) - 32px); bottom: 24px; }
+
+  /* Bomb Squad: one wide scene, keep the text overlays readable. */
+  .app.game .bs { margin-top: 12px; border-top: var(--bw) solid var(--ink); }
+  .app.game .bs-top { padding: 14px 24px; }
+  .app.game .bs-intro { left: auto; right: 32px; width: min(420px, 34%); bottom: 84px; }
+
+  /* Split the Pot and The Stuck Lock: scene left, panel right. */
+  .app.game .sp-root, .app.game .sl-root {
+    display: grid; grid-template-columns: 1fr var(--side);
+    grid-template-rows: auto auto 1fr; grid-template-areas: "scene head" "scene panel" "scene note";
+  }
+  .app.game .sp-scene, .app.game .sl-scene { grid-area: scene; margin: 16px 0 24px 24px; min-height: 0; }
+  .app.game .sp-head, .app.game .sl-head { grid-area: head; padding: 18px 24px 8px; }
+  .app.game .sp-panel, .app.game .sl-panel { grid-area: panel; margin: 12px 24px 8px; }
+  .app.game .sp-note, .app.game .sl-note { grid-area: note; margin: 10px 24px 24px; align-self: start; }
+
+  /* Card after each game: world left, card right. */
+  .app.card-screen { display: grid; grid-template-columns: 1fr var(--side); grid-template-rows: 1fr auto; height: var(--frame-h); min-height: 0; }
+  .app.card-screen .card-world { grid-row: 1 / 3; height: auto; border-bottom: 0; border-right: 4px solid var(--ink); }
+  .app.card-screen .built-line { left: 24px; bottom: 24px; font-size: 28px; }
+  .app.card-screen .card { overflow-y: auto; margin: 20px 20px 8px; align-self: start; max-height: calc(var(--frame-h) - 130px); }
+  .app.card-screen .sticky-foot { position: static; background: none; padding: 8px 20px 24px; }
+
+  /* Result: the world stays in view on the left while the right column scrolls. */
+  .app.result {
+    display: grid; grid-template-columns: 1fr var(--side); align-content: start; column-gap: 0;
+  }
+  .app.result > * { grid-column: 2; }
+  .app.result > .result-world {
+    grid-column: 1; grid-row: 1 / span 20;
+    position: sticky; top: 24px; align-self: start;
+    height: var(--frame-h); margin: 0; border: 0; border-right: 4px solid var(--ink); box-shadow: none;
+  }
+  .app.result .screen-head { padding: 28px 24px 4px; }
+  .app.result .caption, .app.result .caption-read, .app.result .pick { margin-left: 24px; margin-right: 24px; }
+  .app.result .actions { margin: 16px 20px 0; }
+  .app.result .cards .card { margin: 16px 20px; }
+  .app.result .result-foot { padding: 8px 24px 32px; }
+
+  /* Shared-link loading and not-found screens. */
+  .app:not(.home):not(.say):not(.game):not(.card-screen):not(.result) { display: grid; align-content: center; justify-items: center; text-align: center; }
+  .app:not(.home):not(.say):not(.game):not(.card-screen):not(.result) .screen-head { justify-items: center; }
+  .app:not(.home):not(.say):not(.game):not(.card-screen):not(.result) .actions { width: 420px; }
+}
