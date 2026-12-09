@@ -70,3 +70,10 @@
   .builder .sel-bar { left: 16px; right: auto; bottom: 16px; max-width: 520px; }
 }
 .home-canvas { position: absolute; inset: 0; }
+.item-tags { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; overflow: hidden; }
+.item-tag {
+  position: absolute; transform: translate(-50%, calc(-100% - 6px)); white-space: nowrap;
+  font: 500 11px var(--mono); letter-spacing: 0.04em; background: var(--paper-3); color: var(--ink);
+  border: 2px solid var(--ink); padding: 1px 5px;
+}
+.home-view.compact .item-tag { font-size: 10px; padding: 0 4px; }

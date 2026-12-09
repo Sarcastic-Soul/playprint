@@ -14,7 +14,7 @@ const POST_FRAG = /* glsl */ `
 uniform sampler2D tColor; uniform sampler2D tDepth;
 uniform vec2 lowRes; uniform vec3 pal[8];
 uniform vec3 skyTop; uniform vec3 skyMid; uniform vec3 skyBot; uniform vec3 sunCol; uniform vec3 inkC;
-uniform vec3 sun; uniform float strength; uniform float edgeThr;
+uniform vec3 sun; uniform float strength; uniform float edgeThr; uniform float clean;
 varying vec2 vUv;
 float bayer4(vec2 p){
   vec2 q = mod(p,4.0);
@@ -42,10 +42,14 @@ void main(){
   float dn = min(min(texture2D(tDepth, uv+vec2(tx.x,0.)).r, texture2D(tDepth, uv-vec2(tx.x,0.)).r),
                  min(texture2D(tDepth, uv+vec2(0.,tx.y)).r, texture2D(tDepth, uv-vec2(0.,tx.y)).r));
   bool edge = d0 - dn > edgeThr;
+  vec3 lit = col;
   if(edge) col = (s.a > 0.5) ? mix(col, inkC, 0.8) : pal[1];
   else col += (bayer4(p) - 0.5) * strength;
   float best = 1e9; vec3 r = pal[0];
   for(int i=0;i<8;i++){ vec3 dlt = col - pal[i]; float d = dot(dlt,dlt); if(d<best){best=d; r=pal[i];} }
+  // "clean" (close-up views): objects keep their smooth lit color instead of
+  // dithered palette steps; outlines and the dithered sky stay.
+  if(!edge && s.a > 0.5) r = mix(r, lit, clean);
   gl_FragColor = vec4(r,1.0);
 }`;
 
@@ -120,6 +124,7 @@ export class PixelStage {
         sun: { value: new THREE.Vector3(0.7, 0.55, 0.1) },
         strength: { value: o.strength ?? 0.22 },
         edgeThr: { value: 1.5 / 139 },
+        clean: { value: 0 },
       },
       vertexShader: POST_VERT,
       fragmentShader: POST_FRAG,
@@ -148,6 +153,20 @@ export class PixelStage {
     u.inkC.value.copy(pal.ink);
     u.sun.value.set(...sky.sun);
     this.dirty = true;
+  }
+
+  /** 0 = dithered palette look, 1 = smooth shading on objects (for close-ups). */
+  setClean(v: number): void {
+    if (this.post.uniforms.clean.value === v) return;
+    this.post.uniforms.clean.value = v;
+    this.dirty = true;
+  }
+
+  /** CSS pixels per low-res pixel. */
+  setPixelSize(px: number): void {
+    if (px === this.px) return;
+    this.px = px;
+    this.resize();
   }
 
   /** Depth-edge threshold depends on the camera's near/far range. */

@@ -86,9 +86,14 @@ export class HomeStage extends WorldStage {
   private ndc = new THREE.Vector2();
   private input: HomeInput = {};
   private hlRoles: number[] = [];
+  private basePx: number;
+  /** Top centre of each placed item (world units), for name tags. */
+  private tops = new Map<string, THREE.Vector3>();
+  private tmpV = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement, o: WorldStageOptions = {}) {
     super(canvas, { ...o, interactive: false, spin: false });
+    this.basePx = this.px;
     this.fine = this.makeMesh(FINE_CAP, true);
     this.roofMesh = this.makeMesh(ROOF_CAP, true);
     this.hl = this.makeMesh(HL_CAP, false);
@@ -109,6 +114,17 @@ export class HomeStage extends WorldStage {
   /** Show the house, props and furniture. Cheap enough to call on every change. */
   setBuilt(b: BuiltScene): void {
     this.built = b;
+    this.tops.clear();
+    for (const it of b.items) {
+      if (!it.voxels.length) continue;
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, y1 = -Infinity;
+      for (const v of it.voxels) {
+        x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x + 1);
+        z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z + 1);
+        y1 = Math.max(y1, v.y + 1);
+      }
+      this.tops.set(it.key, new THREE.Vector3(((x0 + x1) / 2) * FINE, y1 * FINE, ((z0 + z1) / 2) * FINE));
+    }
     this.writeBuilt();
     this.applyView();
   }
@@ -174,6 +190,19 @@ export class HomeStage extends WorldStage {
   turnBy(rad: number): void {
     this.az += rad;
     this.dirty = true;
+  }
+
+  /** Where each placed item's top centre is on screen (CSS pixels), for name tags. */
+  itemLabels(prefix = ''): { key: string; x: number; y: number }[] {
+    if (!this.cssW) return [];
+    const out: { key: string; x: number; y: number }[] = [];
+    for (const [key, p] of this.tops) {
+      if (!key.startsWith(prefix)) continue;
+      const v = this.tmpV.copy(p).project(this.cam);
+      if (v.x < -1 || v.x > 1 || v.y < -1 || v.y > 1) continue;
+      out.push({ key, x: ((v.x + 1) / 2) * this.cssW, y: ((1 - v.y) / 2) * this.cssH });
+    }
+    return out;
   }
 
   /** The land or floor cell under a point in CSS pixels of the canvas. */
@@ -316,7 +345,7 @@ export class HomeStage extends WorldStage {
       this.wantX = r.x + r.w / 2;
       this.wantZ = r.z + r.d / 2;
       this.wantY = b.house.floorY + 1;
-      this.wantRad = Math.max(r.w, r.d) + 2.5;
+      this.wantRad = Math.max(r.w, r.d) * 0.8 + 1.6;
       this.wantHalfY = 3;
       this.el = 0.95;
     } else if (this.view === 'plot' && b && this.land) {
@@ -333,6 +362,11 @@ export class HomeStage extends WorldStage {
       this.frameWorld(this.world);
       this.el = 0.55;
     }
+    // Close up, the dithered palette makes small things hard to read: use smooth
+    // shading on objects (sky and outlines stay) and finer pixels inside.
+    const close = this.built ? this.view : 'land';
+    this.setClean(close === 'inside' ? 1 : close === 'plot' ? 0.55 : 0);
+    this.setPixelSize(close === 'inside' ? Math.max(2, this.basePx - 1) : this.basePx);
     // clouds float at house height: only show them over the whole island
     this.cloudMesh.visible = this.view === 'land' || !this.built;
     this.writeBuilt();
