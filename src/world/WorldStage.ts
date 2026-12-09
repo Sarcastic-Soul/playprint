@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { BOX, PixelStage, addLights, lambert, reducedMotion, type PixelStageOptions } from '../pixel/PixelStage';
 import { COOL, ROLES, WARM, type Palette, type Role, type Sky } from '../pixel/palette';
-import { MAX_VOXELS, MAX_WATER, generateWorld, type BuiltFlags, type Pt, type World } from './generate';
+import { MAX_VOXELS, MAX_WATER, MILL, generateWorld, type BuiltFlags, type Pt, type World } from './generate';
 import type { PortraitParams } from '../engine/profile';
 
 const GHOSTS = 700; // spare instances for voxels that shrink away
@@ -481,7 +481,7 @@ export class WorldStage extends PixelStage {
     // top of the tallest thing: terrain, windmill blades, flag. Never below a medium peak so a
     // flat world does not zoom in hard and then jump back out when peaks are built.
     let top = y1 + 1;
-    if (w.mill) top = Math.max(top, w.mill.y + 4.2);
+    if (w.mill) top = Math.max(top, w.mill.y + MILL.bladeIn + MILL.blade + 0.3);
     if (w.flag) top = Math.max(top, w.flag.y + 2);
     top = Math.max(top, 9);
     const bottom = -3.5;
@@ -708,8 +708,8 @@ export class WorldStage extends PixelStage {
       const pv = new THREE.Group();
       pv.rotation.z = (k * Math.PI) / 2;
       const bl = new THREE.Mesh(BOX, this.bladeMat);
-      bl.scale.set(1.0, 3.8, 0.34);
-      bl.position.y = 2.2;
+      bl.scale.set(0.9, MILL.blade, 0.34);
+      bl.position.y = MILL.bladeIn + MILL.blade / 2;
       bl.castShadow = true;
       pv.add(bl);
       this.hub.add(pv);

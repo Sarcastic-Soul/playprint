@@ -19,7 +19,7 @@
 import type { PortraitParams } from '../engine/profile';
 import type { Role } from '../pixel/palette';
 import {
-  hashString, makeNoise,
+  clearAroundMill, hashString, makeNoise, millCells, millTower,
   type CloudPuff, type Pt, type Voxel, type WaterTile, type World, type WorldMotion,
 } from '../world/generate';
 import type { BiomeId, Land } from './types';
@@ -216,6 +216,7 @@ export function generateLand(params: PortraitParams, biome: BiomeId, seed = ''):
   const padRect: Rect = { x0: mx - 1, z0: mz - 1, x1: mx + 1, z1: mz + 1 };
   const padH = Math.max(2, Math.round(meanH(padRect)));
   flatten(millRect, padH, 2, true);
+  clearAroundMill(mx, mz, padH, H, setH);
   const hasGarden = biome !== 'desert';
   const gardenH = Math.max(2, Math.round(meanH(gardenRect)));
   if (hasGarden) flatten(gardenRect, gardenH, 2, true);
@@ -238,6 +239,7 @@ export function generateLand(params: PortraitParams, biome: BiomeId, seed = ''):
   // ---- reserved cells (decor stays out) and blocked cells
   for (let x = yard.x0; x <= yard.x1; x++) for (let z = yard.z0; z <= yard.z1; z++) if (inGrid(x, z)) res[ix(x, z)] = 1;
   for (let x = millRect.x0 - 1; x <= millRect.x1 + 1; x++) for (let z = millRect.z0 - 1; z <= millRect.z1 + 1; z++) if (inGrid(x, z)) res[ix(x, z)] = 1;
+  for (const k of millCells(mx, mz)) { const [x, z] = k.split(',').map(Number); if (inGrid(x, z)) res[ix(x, z)] = 1; }
   for (let x = millRect.x0; x <= millRect.x1; x++) for (let z = millRect.z0; z <= millRect.z1; z++) blocked[ix(x, z)] = 1;
   if (hasGarden) for (let x = gardenRect.x0 - 1; x <= gardenRect.x1 + 1; x++) for (let z = gardenRect.z0 - 1; z <= gardenRect.z1 + 1; z++) if (inGrid(x, z)) res[ix(x, z)] = 1;
 
@@ -500,18 +502,9 @@ export function generateLand(params: PortraitParams, biome: BiomeId, seed = ''):
   });
 
   // ---- windmill and flag
-  const millHub: Pt = { x: mx, y: padH + 1.7, z: mz + 1.7 };
-  {
-    const y = padH;
-    for (let a = -1; a <= 1; a++) {
-      for (let b = -1; b <= 1; b++) {
-        add(L_STRUCT, mx + a, y, mz + b, a === 0 && b === 1 ? 'umber' : biome === 'snow' ? 'honey' : 'honey');
-        add(L_STRUCT, mx + a, y + 1, mz + b, 'honey');
-      }
-    }
-    for (const d of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) add(L_STRUCT, mx + d[0], y + 2, mz + d[1], 'clay');
-    add(L_STRUCT, mx, y + 3, mz, 'clay');
-  }
+  const tower = millTower(mx, mz, padH);
+  const millHub: Pt = tower.hub;
+  for (const v of tower.voxels) add(L_STRUCT, v.x, v.y, v.z, v.role);
   let flag: Pt | null = null;
   if (pk) {
     for (let k = 0; k < 3; k++) add(L_STRUCT, pk.x, pk.h + k, pk.z, 'umber');
@@ -980,7 +973,7 @@ export function generateLand(params: PortraitParams, biome: BiomeId, seed = ''):
   const isletPt: Pt | null = hasIslet ? { x: cx, y: 3, z: cz } : null;
   const bridgePt: Pt = (bridge && bridgeMid ? bridgeMid : isletPt) ?? { x: plot.x + 4, y: plot.y + 1, z: door.z + 2 };
   const peak: Pt = pk ? { x: pk.x, y: pk.h + 3.5, z: pk.z } : { x: 0, y: hmax + 1, z: 0 };
-  const millPt: Pt = { x: mx, y: padH + 2.4, z: mz + 1.8 };
+  const millPt: Pt = { x: mx, y: padH + 4, z: mz + 1.8 };
   let peakH = 1;
   for (let x = -G; x < G; x++) for (let z = -G; z < G; z++) peakH = Math.max(peakH, H(x, z));
 

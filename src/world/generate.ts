@@ -157,6 +157,56 @@ const CLOUD_DEFS = [
   [-14, 20, -6, 0.9], [6, 23, 9, 0.7], [16, 19.5, -12, 1.0],
 ];
 
+// ------------------------------------------------------------------ windmill
+// Shared by the pocket world and the home lands. The tower is 4 levels tall
+// with the hub high on its front face, and the blades (drawn by WorldStage,
+// see MILL) are short enough that their lowest tip clears the pad.
+
+export const MILL = {
+  /** Hub height above the pad top, and how far in front of the tower centre. */
+  hubUp: 3.2,
+  hubOut: 1.75,
+  /** Blade length and its gap from the hub: the tip reaches hubUp - (bladeIn + blade) above the pad. */
+  blade: 2.6,
+  bladeIn: 0.3,
+};
+
+/** Keep hills from burying the mill: cut the blade row down to the pad and keep the ring around it low. */
+export function clearAroundMill(mx: number, mz: number, padH: number, get: (x: number, z: number) => number, set: (x: number, z: number, h: number) => void): void {
+  for (const k of millCells(mx, mz)) {
+    const [x, z] = k.split(',').map(Number);
+    if (Math.abs(x - mx) <= 1 && Math.abs(z - mz) <= 1) continue; // the pad itself
+    const cap = z === mz + 2 ? padH : padH + 1;
+    if (get(x, z) > cap) set(x, z, cap);
+  }
+}
+
+/** Cells kept free of trees and rocks around a mill at (mx, mz). */
+export function millCells(mx: number, mz: number): string[] {
+  // a ring one cell wide around the pad, plus the whole row the blades sweep
+  const out: string[] = [];
+  for (let a = -2; a <= 2; a++) for (let b = -2; b <= 3; b++) out.push(`${mx + a},${mz + b}`);
+  for (const a of [-3, 3]) out.push(`${mx + a},${mz + 2}`);
+  return out;
+}
+
+/** The tower voxels standing on a pad whose top is at padH, and the blade hub. */
+export function millTower(mx: number, mz: number, padH: number): { voxels: { x: number; y: number; z: number; role: Role }[]; hub: Pt } {
+  const voxels: { x: number; y: number; z: number; role: Role }[] = [];
+  for (let lv = 0; lv < 4; lv++) {
+    for (let a = -1; a <= 1; a++) {
+      for (let b = -1; b <= 1; b++) {
+        const door = a === 0 && b === 1 && lv === 0;
+        const window = a === 0 && b === 1 && lv === 2;
+        voxels.push({ x: mx + a, y: padH + lv, z: mz + b, role: door || window ? 'umber' : 'honey' });
+      }
+    }
+  }
+  for (const d of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) voxels.push({ x: mx + d[0], y: padH + 4, z: mz + d[1], role: 'clay' });
+  voxels.push({ x: mx, y: padH + 5, z: mz, role: 'clay' });
+  return { voxels, hub: { x: mx, y: padH + MILL.hubUp, z: mz + MILL.hubOut } };
+}
+
 export function generateWorld(params: PortraitParams, built: BuiltFlags, seed = ''): World {
   const P: PortraitParams = {
     shape: unit(params.shape),
@@ -214,6 +264,7 @@ export function generateWorld(params: PortraitParams, built: BuiltFlags, seed = 
     const [a, b] = k.split(',').map(Number);
     Hh[ix(a, b)] = padH;
   }
+  if (built.motion) clearAroundMill(mx, mz, padH, H, (x, z, h) => { Hh[ix(x, z)] = h; });
 
   // ---- second islet + bridge: color (fairness offer)
   const fi = built.color ? smooth(0.3, 0.75, P.warmth) : 0;
@@ -268,7 +319,7 @@ export function generateWorld(params: PortraitParams, built: BuiltFlags, seed = 
   for (let x = -G; x <= G; x++) for (let z = -G; z <= G; z++) if (Math.hypot(x, z) < R0 + 3) hmax = Math.max(hmax, H(x, z));
 
   const used = new Set<string>(padCells);
-  for (let a = -1; a <= 1; a++) used.add(`${mx + a},${mz + 2}`); // blade side of the mill
+  for (const k of millCells(mx, mz)) used.add(k); // the mill, its blade row and a clear ring
   const isIsletCell = (x: number, z: number) => hasIslet && Math.hypot(x - cx, z - cz) < rI + 1;
 
   // the flag goes on the highest point of the main island (nearest the middle on ties)
@@ -344,16 +395,9 @@ export function generateWorld(params: PortraitParams, built: BuiltFlags, seed = 
   // ---- windmill body and flag pole (motion)
   let mill: Pt | null = null;
   if (built.motion) {
-    const y = padH;
-    for (let a = -1; a <= 1; a++) {
-      for (let b = -1; b <= 1; b++) {
-        add(L_STRUCT, mx + a, y, mz + b, a === 0 && b === 1 ? 'umber' : 'honey');
-        add(L_STRUCT, mx + a, y + 1, mz + b, 'honey');
-      }
-    }
-    for (const d of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) add(L_STRUCT, mx + d[0], y + 2, mz + d[1], 'clay');
-    add(L_STRUCT, mx, y + 3, mz, 'clay');
-    mill = { x: mx, y: y + 1.7, z: mz + 1.7 };
+    const t = millTower(mx, mz, padH);
+    for (const v of t.voxels) add(L_STRUCT, v.x, v.y, v.z, v.role);
+    mill = t.hub;
   }
   let flag: Pt | null = null;
   if (built.motion && pk) {
@@ -530,7 +574,7 @@ export function generateWorld(params: PortraitParams, built: BuiltFlags, seed = 
   const tree0: Pt = tAnch ? tAnch.v : treeList.length ? treeList[treeList.length - 1] : { x: -4, y: 3, z: 4 };
   const isletPt: Pt | null = hasIslet ? { x: cx, y: 3, z: cz } : null;
   const bridgePt: Pt = (bridge && bridgeMid ? bridgeMid : isletPt) ?? { x: -3, y: 2, z: 5 };
-  const millPt: Pt = { x: mx, y: padH + 2.4, z: mz + 1.8 };
+  const millPt: Pt = { x: mx, y: padH + 4, z: mz + 1.8 };
 
   // frame: the camera shifts toward the islet and zooms out a touch
   const frame = { x: hasIslet ? 5.2 : 0, y: 0.9 + hmax * 0.42, zoom: hasIslet ? 0.8 : 1 };
