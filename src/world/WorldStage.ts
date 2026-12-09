@@ -11,7 +11,10 @@ import { MAX_VOXELS, MAX_WATER, generateWorld, type BuiltFlags, type Pt, type Wo
 import type { PortraitParams } from '../engine/profile';
 
 const GHOSTS = 700; // spare instances for voxels that shrink away
-const CAP = MAX_VOXELS + GHOSTS;
+// Big enough for home lands too (src/home/land.ts), which are larger than the Pocket World.
+export const STAGE_MAX_VOXELS = Math.max(MAX_VOXELS, 7000);
+export const STAGE_MAX_WATER = Math.max(MAX_WATER, 2400);
+const CAP = STAGE_MAX_VOXELS + GHOSTS;
 const MAX_CLOUDS = 48;
 const GROW_DUR = 0.34; // seconds a voxel takes to grow
 const GROW_SPREAD = 0.3; // delay spread by height
@@ -57,35 +60,35 @@ export class WorldStage extends PixelStage {
   /** Called (throttled) when the camera or the anchors moved on screen. */
   onView: (() => void) | null = null;
 
-  private opt: Required<Pick<WorldStageOptions, 'pad' | 'interactive' | 'spin' | 'animateIn'>>;
-  private still: boolean;
+  protected opt: Required<Pick<WorldStageOptions, 'pad' | 'interactive' | 'spin' | 'animateIn'>>;
+  protected still: boolean;
   private mq: MediaQueryList | null = null;
   private onMq = () => this.setStill(reducedMotion());
 
   // camera
-  private az: number;
-  private el = 0.5;
+  protected az: number;
+  protected el = 0.5;
   // framing: the camera turns around the middle of the island's footprint and the view is
   // sized from the footprint radius and the height, so no turn angle ever crops it
-  private rad = 11;
-  private halfY = 6;
-  private target = new THREE.Vector3(0, 3, 0);
-  private wantX = 0;
-  private wantY = 3;
-  private wantZ = 0;
-  private wantRad = 11;
-  private wantHalfY = 6;
-  private dragUntil = 0;
+  protected rad = 11;
+  protected halfY = 6;
+  protected target = new THREE.Vector3(0, 3, 0);
+  protected wantX = 0;
+  protected wantY = 3;
+  protected wantZ = 0;
+  protected wantRad = 11;
+  protected wantHalfY = 6;
+  protected dragUntil = 0;
   private lastAz = 1e9;
-  private viewDirty = true;
-  private tmp = new THREE.Vector3();
+  protected viewDirty = true;
+  protected tmp = new THREE.Vector3();
 
   // palette (mutated in place)
-  private pal: Palette;
+  protected pal: Palette;
   private cool: Palette;
   private warm: Palette;
   private sky: Sky;
-  private roleRGB = new Float32Array(ROLES.length * 3);
+  protected roleRGB = new Float32Array(ROLES.length * 3);
   private warmthShown = 0.5;
   private warmthWant = 0.5;
   private plainShown = 1;
@@ -94,7 +97,7 @@ export class WorldStage extends PixelStage {
   private sc2 = new THREE.Color();
   private lightCool = new THREE.Color(0xf1f6f4);
   private lightWarm = new THREE.Color(0xfff2dc);
-  private lights: ReturnType<typeof addLights>;
+  protected lights: ReturnType<typeof addLights>;
 
   // solid voxels
   private solid: THREE.InstancedMesh;
@@ -114,10 +117,10 @@ export class WorldStage extends PixelStage {
   // water
   private water: THREE.InstancedMesh;
   private nWater = 0;
-  private wx = new Float32Array(MAX_WATER);
-  private wz = new Float32Array(MAX_WATER);
-  private wShore = new Uint8Array(MAX_WATER);
-  private wStart = new Float32Array(MAX_WATER);
+  private wx = new Float32Array(STAGE_MAX_WATER);
+  private wz = new Float32Array(STAGE_MAX_WATER);
+  private wShore = new Uint8Array(STAGE_MAX_WATER);
+  private wStart = new Float32Array(STAGE_MAX_WATER);
   private prevWater = new Set<number>();
   private waterBase = I_SEA;
   private waterFoam = true;
@@ -126,7 +129,7 @@ export class WorldStage extends PixelStage {
   private solidDirty = true;
 
   // clouds
-  private cloudMesh: THREE.InstancedMesh;
+  protected cloudMesh: THREE.InstancedMesh;
   private clouds: World['clouds'] = [];
   private cloudAmt = 0;
   private cloudWant = 0;
@@ -162,7 +165,7 @@ export class WorldStage extends PixelStage {
   private xC = 0;
 
   private lastKey = '';
-  private cleanup: Array<() => void> = [];
+  protected cleanup: Array<() => void> = [];
 
   constructor(canvas: HTMLCanvasElement, o: WorldStageOptions = {}) {
     super(canvas, { px: o.px ?? 3, strength: o.strength });
@@ -191,10 +194,10 @@ export class WorldStage extends PixelStage {
     this.solid.count = 0;
     initMatrices(this.solid);
 
-    this.water = new THREE.InstancedMesh(BOX, lambert(), MAX_WATER);
+    this.water = new THREE.InstancedMesh(BOX, lambert(), STAGE_MAX_WATER);
     this.water.receiveShadow = true;
     this.water.frustumCulled = false;
-    this.water.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_WATER * 3), 3);
+    this.water.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(STAGE_MAX_WATER * 3), 3);
     this.water.count = 0;
     initMatrices(this.water);
 
@@ -230,6 +233,16 @@ export class WorldStage extends PixelStage {
     return this.setWorld(generateWorld(params, built, seed));
   }
 
+  /** Use other palette moods (for example a biome's). Colors are hex strings per role. */
+  setPaletteSource(cool: Record<Role, string>, warm: Record<Role, string>): void {
+    for (const k of ROLES) {
+      this.cool[k].set(cool[k]);
+      this.warm[k].set(warm[k]);
+    }
+    this.setPaletteFor(this.warmthShown, this.plainShown);
+    this.recolorAll();
+  }
+
   /** Show an already generated world. New or changed voxels grow in; removed ones shrink away. */
   setWorld(w: World): World {
     const now = performance.now() / 1000;
@@ -240,7 +253,7 @@ export class WorldStage extends PixelStage {
     // --- solid voxels: diff against the last world
     const prev = this.prevVox;
     const next = new Map<number, number>();
-    const n = Math.min(w.voxels.length, MAX_VOXELS);
+    const n = Math.min(w.voxels.length, STAGE_MAX_VOXELS);
     for (let i = 0; i < n; i++) {
       const v = w.voxels[i];
       const r = ROLE_INDEX[v.role];
@@ -277,7 +290,7 @@ export class WorldStage extends PixelStage {
     this.colorsDirty = true;
 
     // --- water
-    const nw = Math.min(w.water.length, MAX_WATER);
+    const nw = Math.min(w.water.length, STAGE_MAX_WATER);
     const nextW = new Set<number>();
     for (let i = 0; i < nw; i++) {
       const t = w.water[i];
@@ -451,7 +464,7 @@ export class WorldStage extends PixelStage {
   }
 
   /** Work out where the camera should look and how big the view must be for this world. */
-  private frameWorld(w: World) {
+  protected frameWorld(w: World) {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y1 = -1e9;
     for (const v of w.voxels) {
       if (v.x < x0) x0 = v.x;
@@ -479,7 +492,7 @@ export class WorldStage extends PixelStage {
     this.wantHalfY = (top - bottom) / 2;
   }
 
-  private fitCam() {
+  protected fitCam() {
     if (!this.cssW) return;
     const c = this.cam as THREE.OrthographicCamera;
     const asp = this.cssW / this.cssH;
@@ -494,7 +507,7 @@ export class WorldStage extends PixelStage {
     c.updateProjectionMatrix();
   }
 
-  private placeCam() {
+  protected placeCam() {
     const D = 60;
     const t = this.target;
     const c = this.cam;
@@ -510,6 +523,9 @@ export class WorldStage extends PixelStage {
   }
 
   /** Palette, sky and sun light for a warmth (0..1) and a "plain sky" amount. In place. */
+  /** Called after the palette changes, so subclasses can recolor what they draw. */
+  protected onPalette(): void {}
+
   private setPaletteFor(f: number, plain: number) {
     const { pal, cool, warm, sky, sc1, sc2 } = this;
     for (let i = 0; i < ROLES.length; i++) {
@@ -550,6 +566,7 @@ export class WorldStage extends PixelStage {
     this.setPalette(pal, sky);
     this.colorsDirty = true;
     this.waterDirty = true;
+    this.onPalette();
   }
 
   /** Voxel and cloud instance colors from the current palette. */
