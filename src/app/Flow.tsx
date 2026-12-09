@@ -1,6 +1,6 @@
 // The whole ~90 s flow: home -> notice + Say sliders -> 4 games, each
 // followed by a card where the world grows -> finish and share.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Play, Eye } from '@phosphor-icons/react';
 import {
   ENGINE_VERSION, SAY_PROMPTS, portraitParams, sayVsPlayPartial, scoreBombSquad, scorePumpIt, scoreSplitPot, scoreStuckLock,
@@ -15,6 +15,7 @@ import { pumpItCard, bombSquadCard, splitPotCard, stuckLockCard } from './cards'
 import { GameCard } from './GameCard';
 import { Result } from './Result';
 import { EXAMPLE_CAPTION, EXAMPLE_RUN } from './example';
+import type { SavedRun } from '../lib/backend';
 import './app.css';
 
 type Step =
@@ -23,7 +24,8 @@ type Step =
   | { kind: 'game'; i: number }
   | { kind: 'card'; i: number }
   | { kind: 'result' }
-  | { kind: 'example' };
+  | { kind: 'example' }
+  | { kind: 'shared'; id: string };
 
 const TRAITS: Trait[] = ['risk', 'impulse', 'fairness', 'persistence'];
 const GAME_NAMES = ['Pump It', 'Bomb Squad', 'Split the Pot', 'The Stuck Lock'];
@@ -38,9 +40,11 @@ function newSeed(): string {
 }
 
 export function Flow() {
-  const [step, setStep] = useState<Step>(() =>
-    new URLSearchParams(window.location.search).has('example') ? { kind: 'example' } : { kind: 'home' },
-  );
+  const [step, setStep] = useState<Step>(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('w')) return { kind: 'shared', id: q.get('w')! };
+    return q.has('example') ? { kind: 'example' } : { kind: 'home' };
+  });
   const [seed, setSeed] = useState(newSeed);
   const [say, setSay] = useState<Partial<SayRatings>>({});
   const [run, setRun] = useState<Partial<RunLog>>({});
@@ -53,6 +57,7 @@ export function Flow() {
   }), [run]);
 
   const restart = () => {
+    if (window.location.search) window.history.replaceState(null, '', window.location.pathname);
     setSeed(newSeed());
     setSay({});
     setRun({});
@@ -176,9 +181,40 @@ export function Flow() {
 
   if (step.kind === 'result') {
     const full: RunLog = { engineVersion: ENGINE_VERSION, seed, say: say as SayRatings, ...(run as Omit<RunLog, 'engineVersion' | 'seed' | 'say'>) };
-    return <Result run={full} onPlayAgain={restart} />;
+    return <Result run={full} mode={{ kind: 'own' }} onPlayAgain={restart} />;
   }
 
   // Example result for judges: a bundled run scored by the same engine.
-  return <Result run={EXAMPLE_RUN} example caption={EXAMPLE_CAPTION} onPlayAgain={restart} />;
+  if (step.kind === 'shared') return <SharedWorld id={step.id} onPlay={restart} />;
+
+  return <Result run={EXAMPLE_RUN} mode={{ kind: 'example' }} caption={EXAMPLE_CAPTION} onPlayAgain={restart} />;
+}
+
+/** A world opened from a share link: load it, then show it read-only. */
+function SharedWorld({ id, onPlay }: { id: string; onPlay: () => void }) {
+  const [state, setState] = useState<{ kind: 'loading' } | { kind: 'missing' } | { kind: 'ok'; run: SavedRun }>({ kind: 'loading' });
+  useEffect(() => {
+    let live = true;
+    import('../lib/backend').then(({ loadRun }) => loadRun(id)).then((run) => {
+      if (live) setState(run ? { kind: 'ok', run } : { kind: 'missing' });
+    });
+    return () => { live = false; };
+  }, [id]);
+
+  if (state.kind === 'ok') {
+    const { run } = state;
+    return <Result run={run.log} mode={{ kind: 'shared', storedResult: run.result, caption: run.caption, shown: run.shown }} onPlayAgain={onPlay} />;
+  }
+  return (
+    <main className="app" aria-busy={state.kind === 'loading'}>
+      <header className="screen-head">
+        <span className="kicker">A shared world</span>
+        <h1 className="display">{state.kind === 'loading' ? 'Loading the world...' : 'We could not find that world.'}</h1>
+        {state.kind === 'missing' && <p className="small soft">The link may be wrong or the world was removed. You can build your own in about 90 seconds.</p>}
+      </header>
+      {state.kind === 'missing' && (
+        <div className="actions"><button className="btn" onClick={onPlay}>Build your own world</button></div>
+      )}
+    </main>
+  );
 }

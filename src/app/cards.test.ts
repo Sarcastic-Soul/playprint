@@ -38,3 +38,11 @@ describe('example run', () => {
     expect(text).not.toMatch(/—|percentile|you are a/i);
   });
 });
+
+describe('canonical JSON', async () => {
+  const { canonical } = await import('./Result');
+  it('ignores key order and undefined values', () => {
+    expect(canonical({ b: 1, a: [1, { d: undefined, c: 2 }] })).toBe(canonical({ a: [1, { c: 2 }], b: 1 }));
+    expect(canonical({ a: 1 })).not.toBe(canonical({ a: 2 }));
+  });
+});

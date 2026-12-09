@@ -13,6 +13,8 @@ You rate yourself on four one-tap sliders, then play four tiny games. Each game 
 
 Results compare how you *say* you act with how you *play*. Each card shows the moment it came from, a fixed reference point from published research, and its citation. It is for fun and reflection, not a personality test or a diagnosis.
 
+**Live:** https://main.dcm7xr6mh0a1c.amplifyapp.com (example result: [?example](https://main.dcm7xr6mh0a1c.amplifyapp.com/?example))
+
 **Status:** work in progress for the AWS Amplify Your Ideas hackathon.
 
 ## Research
@@ -33,7 +35,20 @@ npm run build
 - React, TypeScript and Vite.
 - three.js voxel scenes rendered at low resolution, mapped to an 8-color palette with Bayer dithering.
 - `src/engine`: pure TypeScript scoring. Each game is scored from its event log only, so a result can be replayed and checked on the server.
-- Backend (planned): AWS Amplify Gen2, serverless only.
+- Backend: AWS Amplify Gen2, serverless only (`amplify/`).
+  - AppSync GraphQL API with a public API key. No accounts, no personal data.
+  - `submitRun` mutation runs a Lambda that re-scores the event log with the same `src/engine` code and rejects logs that could not come from real play, then stores the run in DynamoDB.
+  - Share links (`?w=<id>`) read one run by id. The public key cannot list, edit or delete runs.
+  - Cost guards: small Lambda (256 MB, 5 s), input size caps, on-demand DynamoDB, a `SUBMIT_ENABLED` kill switch, and an account budget alarm.
+
+## Deploy
+
+```sh
+# Backend (AppSync, DynamoDB, Lambda) and hosting, no Git connection needed
+AMPLIFY_APP_ID=<app id> AWS_PROFILE_NAME=<aws profile> scripts/deploy.sh all
+```
+
+`amplify.yml` is ready if the Amplify app is later connected to this repo for automatic builds.
 
 ## License
 

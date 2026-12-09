@@ -1,0 +1,99 @@
+// AppSync Lambda resolver for the submitRun mutation.
+// 1. Rejects oversized or malformed input.
+// 2. Re-scores the run with the shared engine (src/engine). A log that could
+//    not come from real play throws InvalidLogError and is rejected.
+// 3. Stores the log, the server-computed result, caption and card choice.
+import { randomBytes } from 'node:crypto';
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb';
+import { ENGINE_VERSION, InvalidLogError, scoreRun, type RunLog } from '../../../src/engine/index';
+
+const MAX_LOG_CHARS = 30_000;
+const MAX_CAPTION = 80;
+// Results contain optional fields that may be undefined; drop them.
+const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
+
+interface Args {
+  log: unknown;
+  caption?: string | null;
+  shown?: (boolean | null)[] | null;
+}
+
+interface Out {
+  id: string | null;
+  verified: boolean;
+  error: string | null;
+}
+
+const fail = (error: string): Out => ({ id: null, verified: false, error });
+
+/** 10-character id from a URL-safe alphabet, about 59 bits of randomness. */
+function newId(): string {
+  const abc = '23456789abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
+  const bytes = randomBytes(10);
+  return Array.from(bytes, (b) => abc[b % abc.length]).join('');
+}
+
+/** Strip control characters and trim to the caption limit. */
+export function cleanCaption(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  // eslint-disable-next-line no-control-regex
+  return raw.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_CAPTION);
+}
+
+export function parseLog(raw: unknown): RunLog | string {
+  // AppSync may pass AWSJSON arguments either as a string or parsed.
+  const text = typeof raw === 'string' ? raw : JSON.stringify(raw ?? null);
+  if (text.length > MAX_LOG_CHARS) return 'Run log is too large';
+  let log: unknown;
+  try {
+    log = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  } catch {
+    return 'Run log is not valid JSON';
+  }
+  if (!log || typeof log !== 'object') return 'Run log is missing';
+  const r = log as Partial<RunLog>;
+  if (r.engineVersion !== ENGINE_VERSION) return 'Unsupported engine version';
+  if (typeof r.seed !== 'string' || r.seed.length > 64) return 'Bad seed';
+  if (!r.say || typeof r.say !== 'object') return 'Missing self-ratings';
+  if (!Array.isArray(r.pumpIt) || !Array.isArray(r.bombSquad) || !Array.isArray(r.stuckLock) || !r.splitPot) return 'Missing game logs';
+  return r as RunLog;
+}
+
+export const handler = async (event: { arguments: Args }): Promise<Out> => {
+  if (process.env.SUBMIT_ENABLED !== 'true') return fail('Saving is paused right now');
+  const log = parseLog(event.arguments.log);
+  if (typeof log === 'string') return fail(log);
+
+  let result;
+  try {
+    result = scoreRun(log);
+  } catch (e) {
+    if (e instanceof InvalidLogError || e instanceof RangeError) return fail(`Run could not be verified: ${e.message}`);
+    return fail('Run could not be verified');
+  }
+
+  const shown = Array.isArray(event.arguments.shown) && event.arguments.shown.length === 4
+    ? event.arguments.shown.map((v) => v !== false)
+    : [true, true, true, true];
+  const now = new Date().toISOString();
+  const id = newId();
+  await db.send(new PutCommand({
+    TableName: process.env.RUN_TABLE_NAME,
+    Item: {
+      id,
+      __typename: 'Run',
+      engineVersion: log.engineVersion,
+      seed: log.seed,
+      // Stored as native maps so AppSync returns them as single-encoded AWSJSON.
+      log,
+      result,
+      caption: cleanCaption(event.arguments.caption),
+      shown,
+      createdAt: now,
+      updatedAt: now,
+    },
+    ConditionExpression: 'attribute_not_exists(id)',
+  }));
+  return { id, verified: true, error: null };
+};

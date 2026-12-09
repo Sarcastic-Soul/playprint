@@ -80,3 +80,5 @@
 .cards { padding-bottom: 8px; }
 .result-foot { padding: 8px 14px 32px; display: grid; gap: 10px; }
 .result-foot a { color: var(--ink); }
+.verified { display: inline-flex; align-items: center; gap: 6px; }
+.caption-read { margin: 20px 16px 0; font-size: 28px; line-height: 1.05; }
