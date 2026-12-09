@@ -1,0 +1,82 @@
+/* App flow screens. Tokens live in src/index.css. */
+.small { font-size: 13px; }
+.soft { color: var(--ink-soft); }
+.screen-head { padding: 20px 18px 8px; display: grid; gap: 10px; justify-items: start; }
+.screen-head h1 { font-size: 38px; line-height: 0.98; text-transform: uppercase; }
+.sticky-foot { position: sticky; bottom: 0; padding: 10px 14px 14px; background: linear-gradient(to top, var(--paper) 70%, transparent); z-index: 5; }
+
+/* Home */
+.home-hero { position: relative; height: min(58dvh, 470px); border-bottom: 4px solid var(--ink); }
+.home-title { position: absolute; top: 18px; left: 16px; font-size: 42px; line-height: 1.02; text-transform: uppercase; pointer-events: none; }
+.home-title span { background: var(--paper); padding: 0 8px 0 6px; margin-left: -6px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.sticker { position: absolute; top: 12px; right: 14px; width: 66px; height: 66px; background: var(--accent); border: 3px solid var(--ink); border-radius: 50%; display: grid; place-items: center; align-content: center; font-size: 26px; line-height: 0.9; transform: rotate(9deg); pointer-events: none; }
+.sticker small { display: block; font: 500 11px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
+.home-body { padding: 20px 16px 28px; display: grid; gap: 14px; justify-items: start; }
+.home-body .btn { width: calc(100% - 8px); }
+.lede { font-size: 18px; line-height: 1.35; max-width: 34ch; }
+
+/* Say sliders */
+.sliders { list-style: none; padding: 8px 16px 12px; display: grid; gap: 18px; }
+.slider-q { font-weight: 700; font-size: 17px; margin-bottom: 8px; }
+.cells { display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px; }
+.cell { height: 44px; border: 0; background: var(--paper-2); cursor: pointer; box-shadow: inset 0 0 0 2px var(--ink); padding: 0; }
+.cell.on { background: var(--accent); }
+.cell.picked { box-shadow: inset 0 0 0 3px var(--ink), 0 4px 0 var(--ink); transform: translateY(-2px); }
+.ends { display: flex; justify-content: space-between; margin-top: 4px; }
+
+/* Game progress */
+.progress { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 12px 16px 0; }
+.progress li { height: 8px; background: var(--paper-2); box-shadow: inset 0 0 0 2px var(--ink); }
+.progress li.done { background: var(--ink); }
+.progress li.now { background: var(--accent); }
+
+/* Card screen */
+.card-world { position: relative; height: 300px; border-bottom: 4px solid var(--ink); }
+.built-line { position: absolute; left: 14px; bottom: 12px; font-size: 22px; background: var(--paper); padding: 2px 8px; border: 3px solid var(--ink); }
+.card { margin: 16px 14px; padding: 14px 16px 12px; display: grid; gap: 12px; }
+.card-head { position: relative; display: grid; gap: 2px; padding-right: 96px; }
+.card-head h2 { font-size: 32px; text-transform: uppercase; line-height: 1; }
+.stamp { position: absolute; right: -4px; top: -6px; max-width: 108px; text-align: center; font: 800 16px/1.05 var(--display); font-stretch: 85%; text-transform: uppercase; border: 3px solid var(--ink); border-radius: 50%; background: var(--accent); padding: 16px 8px; transform: rotate(-8deg); }
+.say-play { display: grid; grid-template-columns: 1fr 1fr; border-top: 2px dashed var(--ink); border-bottom: 2px dashed var(--ink); padding: 10px 0; gap: 4px 12px; }
+.say-play > div { display: grid; gap: 2px; }
+.say-play strong { font: 700 18px var(--display); }
+.say-play .hl { background: var(--accent); justify-self: start; padding: 0 6px; border: 2px solid var(--ink); }
+.say-play .gap { grid-column: 1 / -1; font-weight: 600; margin-top: 4px; }
+.play { font-weight: 600; }
+.compare { font-size: 14px; }
+.note { display: flex; gap: 8px; font-size: 14px; background: var(--paper-2); padding: 10px; border-left: 4px solid var(--ink); }
+.note svg { flex: none; margin-top: 2px; }
+.card-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; border-top: 2px dashed var(--ink); padding-top: 8px; }
+.cite { color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+
+/* Receipts */
+.receipt { background: var(--paper-2); padding: 10px; display: grid; gap: 8px; }
+.receipt .mono, .receipt figcaption { font-family: var(--mono); }
+.bars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; align-items: end; }
+.bar-col { display: grid; justify-items: center; gap: 4px; }
+.bar-track { position: relative; width: 100%; height: 90px; }
+.bar { position: absolute; bottom: 0; left: 18%; right: 18%; background: var(--ink); }
+.bar.popped { background: repeating-linear-gradient(45deg, var(--accent) 0 4px, var(--ink) 4px 6px); }
+.best { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--accent); }
+.strip { list-style: none; display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; padding: 0; }
+.strip .cell { height: 18px; box-shadow: inset 0 0 0 2px var(--ink); background: var(--paper-3); cursor: default; }
+.strip .cell.bomb { transform: rotate(45deg) scale(0.75); }
+.strip .cell.tapped { background: var(--ink); }
+.strip .cell.bomb.tapped { background: var(--accent); }
+.decisions { padding-left: 18px; display: grid; gap: 4px; }
+.timeline { position: relative; height: 26px; background: var(--paper-3); box-shadow: inset 0 0 0 2px var(--ink); }
+.timeline .tick { position: absolute; top: 5px; bottom: 5px; width: 3px; background: var(--ink); }
+.timeline .stop { position: absolute; top: 0; bottom: 0; width: 4px; background: var(--accent); }
+
+/* Result */
+.result-world { height: min(70dvh, 520px); margin: 0 14px; border: 4px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); position: relative; }
+.caption { display: grid; gap: 6px; margin: 20px 16px 0; }
+.caption input { font-size: 26px; border: 0; border-bottom: 3px solid var(--ink); background: transparent; padding: 4px 0; min-height: 44px; }
+.caption input::placeholder { color: var(--ink-soft); opacity: 0.7; }
+.pick { border: 0; padding: 0; margin: 16px 16px 0; display: grid; gap: 2px; }
+.pick-row { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; min-height: 44px; border-bottom: 2px dashed var(--paper-2); gap: 6px; cursor: pointer; }
+.pick-row input { width: 22px; height: 22px; accent-color: var(--ink); }
+.actions { margin: 14px 12px 0; display: grid; gap: 4px; }
+.cards { padding-bottom: 8px; }
+.result-foot { padding: 8px 14px 32px; display: grid; gap: 10px; }
+.result-foot a { color: var(--ink); }
