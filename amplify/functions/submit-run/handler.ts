@@ -7,9 +7,14 @@ import { randomBytes } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { ENGINE_VERSION, InvalidLogError, scoreRun, type RunLog } from '../../../src/engine/index';
+import { suggestBiomes } from '../../../src/home/biomes';
+import { validateDesign } from '../../../src/home/design';
+import { generateLand } from '../../../src/home/land';
+import type { HomeDesign } from '../../../src/home/types';
 
 const MAX_LOG_CHARS = 30_000;
 const MAX_CAPTION = 80;
+const MAX_HOME_CHARS = 20_000;
 // Results contain optional fields that may be undefined; drop them.
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
 
@@ -17,6 +22,7 @@ interface Args {
   log: unknown;
   caption?: string | null;
   shown?: (boolean | null)[] | null;
+  home?: unknown;
 }
 
 interface Out {
@@ -73,6 +79,25 @@ export const handler = async (event: { arguments: Args }): Promise<Out> => {
     return fail('Run could not be verified');
   }
 
+  // The home (optional): its land must be one the play offered, and every
+  // item must be a known one placed where the builder allows.
+  let home: HomeDesign | null = null;
+  const rawHome = event.arguments.home;
+  if (rawHome != null) {
+    const text = typeof rawHome === 'string' ? rawHome : JSON.stringify(rawHome);
+    if (text.length > MAX_HOME_CHARS) return fail('Home is too large');
+    let parsed: unknown;
+    try {
+      parsed = typeof rawHome === 'string' ? JSON.parse(rawHome) : rawHome;
+    } catch {
+      return fail('Home is not valid JSON');
+    }
+    const offered = suggestBiomes(result.portrait).map((o) => o.id);
+    const checked = validateDesign(parsed, offered, (b) => generateLand(result.portrait, b, log.seed).land);
+    if ('error' in checked) return fail(checked.error);
+    home = checked.design;
+  }
+
   const shown = Array.isArray(event.arguments.shown) && event.arguments.shown.length === 4
     ? event.arguments.shown.map((v) => v !== false)
     : [true, true, true, true];
@@ -90,6 +115,8 @@ export const handler = async (event: { arguments: Args }): Promise<Out> => {
       result,
       caption: cleanCaption(event.arguments.caption),
       shown,
+      home,
+      stamps: { wave: 0, heart: 0, cozy: 0, wow: 0, sun: 0 },
       createdAt: now,
       updatedAt: now,
     },

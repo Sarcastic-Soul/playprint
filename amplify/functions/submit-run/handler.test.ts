@@ -7,7 +7,7 @@ vi.mock('@aws-sdk/lib-dynamodb', () => ({
 }));
 
 const { handler, parseLog, cleanCaption } = await import('./handler');
-const { EXAMPLE_RUN } = await import('../../../src/app/example');
+const { EXAMPLE_RUN, exampleHome } = await import('../../../src/app/example');
 
 describe('submit-run', () => {
   it('cleans captions', () => {
@@ -41,6 +41,29 @@ describe('submit-run', () => {
     const out = await handler({ arguments: { log: bad } });
     expect(out.verified).toBe(false);
     expect(out.error).toMatch(/could not be verified/);
+  });
+
+  it('stores a checked home with zeroed stamps, and drops unknown fields', async () => {
+    process.env.SUBMIT_ENABLED = 'true';
+    const home = { ...exampleHome(), extra: 'x' };
+    const out = await handler({ arguments: { log: EXAMPLE_RUN, home: JSON.stringify(home) } });
+    expect(out.verified).toBe(true);
+    const item = (sent.at(-1) as { Item: Record<string, unknown> }).Item;
+    const stored = item.home as Record<string, unknown>;
+    expect(stored.biome).toBe(exampleHome().biome);
+    expect(stored).not.toHaveProperty('extra');
+    expect(item.stamps).toEqual({ wave: 0, heart: 0, cozy: 0, wow: 0, sun: 0 });
+  });
+
+  it('refuses a home on a land the play did not offer, or with a blocked item', async () => {
+    process.env.SUBMIT_ENABLED = 'true';
+    const offLand = { ...exampleHome(), biome: 'snow' };
+    expect((await handler({ arguments: { log: EXAMPLE_RUN, home: JSON.stringify(offLand) } })).verified).toBe(false);
+    const h = exampleHome();
+    const stacked = { ...h, inside: [...h.inside, { ...h.inside[0] }] };
+    const out = await handler({ arguments: { log: EXAMPLE_RUN, home: JSON.stringify(stacked) } });
+    expect(out.verified).toBe(false);
+    expect(out.error).toMatch(/home/i);
   });
 
   it('honours the kill switch', async () => {
