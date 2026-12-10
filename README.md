@@ -104,7 +104,7 @@ The backend was built with an AI coding agent using the AWS Amplify skill. It sh
 ## Run locally
 
 ```sh
-npm ci
+npm install
 npm run dev        # http://localhost:5173 (works without a backend)
 npm test           # 600+ tests: engine, games, home rules, Lambdas
 npm run build
@@ -117,7 +117,7 @@ npx ampx sandbox   # deploys a personal copy to your AWS account and writes ampl
 npm run dev
 ```
 
-Needs Node 22+ (CI uses Node 26 and npm 12) and AWS credentials for the sandbox. Dev previews: `?dev=builder&biome=beach`, `?dev=land`, `?gallery`.
+Needs Node 22+ and AWS credentials for the sandbox. Dev previews: `?dev=builder&biome=beach`, `?dev=land`, `?gallery`.
 
 ## Deploy
 
