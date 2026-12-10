@@ -6,8 +6,9 @@ import { util } from '@aws-appsync/utils';
 
 export function request(ctx) {
   const { id, right, asked } = ctx.args;
-  if (!Number.isInteger(asked) || asked < 1 || asked > 4) util.error('Bad guess count', 'BadRequest');
-  if (!Number.isInteger(right) || right < 0 || right > asked) util.error('Bad guess score', 'BadRequest');
+  // GraphQL Int already guarantees whole numbers; check the ranges
+  if (asked < 1 || asked > 4) util.error('Bad guess count', 'BadRequest');
+  if (right < 0 || right > asked) util.error('Bad guess score', 'BadRequest');
   return {
     operation: 'UpdateItem',
     key: util.dynamodb.toMapValues({ id }),
