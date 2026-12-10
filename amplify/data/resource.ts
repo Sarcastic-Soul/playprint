@@ -49,7 +49,7 @@ const schema = a.schema({
     error: a.string(),
     /** Presigned S3 POST ({ url, fields }) for the share preview picture. */
     upload: a.json(),
-    /** Secret for deleteRun; the browser keeps it, the server stores only its hash. */
+    /** Secret for removeHome; the browser keeps it, the server stores only its hash. */
     ownerKey: a.string(),
   }),
 
@@ -60,7 +60,8 @@ const schema = a.schema({
 
   // The owner (the browser holding the key from submitRun) deletes a home:
   // the run, its preview picture and its place in the town.
-  deleteRun: a
+  // (not "deleteRun": Amplify already generates that name for the Run model)
+  removeHome: a
     .mutation()
     .arguments({ id: a.id().required(), key: a.string().required() })
     .returns(a.ref('DeleteResult'))

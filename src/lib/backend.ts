@@ -87,7 +87,7 @@ export async function deleteRun(id: string): Promise<{ ok: true } | { error: str
   try { key = localStorage.getItem(ownerSlot(id)); } catch { /* ignore */ }
   if (!c || !key) return { error: 'You can only delete a home from the browser that shared it' };
   try {
-    const { data, errors } = await c.mutations.deleteRun({ id, key });
+    const { data, errors } = await c.mutations.removeHome({ id, key });
     if (errors?.length || !data?.ok) return { error: data?.error ?? 'Could not delete it' };
     try { localStorage.removeItem(ownerSlot(id)); } catch { /* ignore */ }
     return { ok: true };

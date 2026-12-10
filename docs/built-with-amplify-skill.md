@@ -8,7 +8,7 @@ Where the skill's guidance shows up in this repo:
 |---|---|
 | Gen2 detection, `amplify/` beside `src/`, `amplify_outputs.json` generated and gitignored | Repo layout, [`.gitignore`](../.gitignore), [`src/lib/backend.ts`](../src/lib/backend.ts) works with or without the outputs file |
 | Default data auth: `allow.publicApiKey()` when there is no sign-in | [`amplify/data/resource.ts`](../amplify/data/resource.ts): every model and operation, `get`-only reads |
-| Custom mutations and queries with `a.handler.function(...)` | `submitRun`, `designRoom`, `deleteRun` |
+| Custom mutations and queries with `a.handler.function(...)` | `submitRun`, `designRoom`, `removeHome` |
 | JS resolvers with `a.handler.custom({ dataSource, entry })` | `stampRun` ([`stampRun.js`](../amplify/data/stampRun.js)), `onStamp` subscription ([`onStamp.js`](../amplify/data/onStamp.js)) |
 | `resourceGroupName: 'data'` so a Lambda can use the tables without a circular stack dependency | All five functions in [`amplify/functions/`](../amplify/functions) |
 | CDK escape hatches inside `defineBackend` (grants, extra resources, `addOutput`) | [`amplify/backend.ts`](../amplify/backend.ts): S3 bucket, Function URL, DynamoDB stream mapping, Bedrock permission |
