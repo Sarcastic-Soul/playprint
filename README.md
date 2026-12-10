@@ -117,7 +117,7 @@ npx ampx sandbox   # deploys a personal copy to your AWS account and writes ampl
 npm run dev
 ```
 
-Needs Node 22+ and AWS credentials. Dev previews: `?dev=builder&biome=beach`, `?dev=land`, `?gallery`.
+Needs Node 22+ (CI uses Node 26 and npm 12) and AWS credentials for the sandbox. Dev previews: `?dev=builder&biome=beach`, `?dev=land`, `?gallery`.
 
 ## Deploy
 
