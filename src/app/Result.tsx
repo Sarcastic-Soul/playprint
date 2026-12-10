@@ -286,7 +286,7 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
 
       <div className="result-world" ref={worldRef}>
         {home ? (
-          <HomeView ref={homeRef} params={result.portrait} seed={run.seed} design={home} reveal={revealUpTo} itemLabel={(id) => keepsakeLabel(id, result.sayVsPlay.map((g, i) => (shown[i] ? g : null)))} ariaLabel={`${caption ? `${caption}. ` : ''}A home built on land picked by play. In the yard are keepsakes from each game.`} />
+          <HomeView ref={homeRef} params={result.portrait} seed={run.seed} design={home} reveal={revealUpTo} revealFocus={!(guessing && revealStep !== null && revealStep >= 0 && picks[revealStep] === undefined)} itemLabel={(id) => keepsakeLabel(id, result.sayVsPlay.map((g, i) => (shown[i] ? g : null)))} ariaLabel={`${caption ? `${caption}. ` : ''}A home built on land picked by play. In the yard are keepsakes from each game.`} />
         ) : <PocketWorld params={result.portrait} built={ALL_BUILT} size="full" style={FILL} labels interactive ariaLabel={`Pocket world. ${cards.map((c) => `${c.game} built ${c.part}: ${c.band ?? 'no result'}`).join('. ')}.`} />}
         {home && revealStep !== null && (
           <RevealPanel key={revealStep} lines={summary} step={revealStep} who={who} onNext={nextReveal} onSkip={endReveal}
@@ -385,7 +385,8 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
         <p className="small soft" role="status" aria-live="polite">{status}</p>
       </div>
 
-      {home && summary.length > 0 && (
+      {/* hidden while a visitor is guessing, so it can't give the answers away */}
+      {home && summary.length > 0 && !(guessing && revealStep !== null) && (
         <section className="said-played" aria-labelledby="sp-h">
           <h2 id="sp-h" className="tag">{who === 'you' ? 'What you said, what you played' : 'What they said, what they played'}</h2>
           <ul>

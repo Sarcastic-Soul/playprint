@@ -42,7 +42,9 @@ export const HomeView = forwardRef<HomeViewHandle, {
    * (0 to 4) and lift the newest one. Undefined shows everything as usual.
    */
   reveal?: number;
-}>(function HomeView({ params, seed, design: full, ariaLabel, start = 'home', compact = false, itemLabel, controls = true, reveal }, ref) {
+  /** Point at the newest keepsake during the reveal (off while a visitor is still guessing). */
+  revealFocus?: boolean;
+}>(function HomeView({ params, seed, design: full, ariaLabel, start = 'home', compact = false, itemLabel, controls = true, reveal, revealFocus = true }, ref) {
   const stage = useRef<HomeStage | null>(null);
   const [mode, setMode] = useState<HomeViewMode>(start);
   const revealing = reveal !== undefined;
@@ -67,10 +69,10 @@ export const HomeView = forwardRef<HomeViewHandle, {
     }
     if (mode !== 'home') setMode('home');
     stage.current?.faceFront();
-    const i = design.outside.findIndex((p) => isKeepsake(p.id) && gameOf(p.id) === reveal - 1);
+    const i = revealFocus ? design.outside.findIndex((p) => isKeepsake(p.id) && gameOf(p.id) === reveal - 1) : -1;
     stage.current?.select(i >= 0 ? `outside:${i}` : null);
     setFocusKey(i >= 0 ? `outside:${i}` : null);
-  }, [revealing, reveal, scene]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [revealing, reveal, scene, revealFocus]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useImperativeHandle(ref, () => ({ toPNG: () => stage.current?.toPNG() ?? null }), []);
 
