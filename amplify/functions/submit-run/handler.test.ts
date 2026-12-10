@@ -6,7 +6,7 @@ vi.mock('@aws-sdk/lib-dynamodb', () => ({
   PutCommand: class { input: unknown; constructor(i: unknown) { this.input = i; } },
 }));
 
-const { handler, parseLog, cleanCaption } = await import('./handler');
+const { handler, parseLog, cleanCaption, hashKey } = await import('./handler');
 const { EXAMPLE_RUN, exampleHome } = await import('../../../src/app/example');
 
 describe('submit-run', () => {
@@ -53,6 +53,10 @@ describe('submit-run', () => {
     expect(stored.biome).toBe(exampleHome().biome);
     expect(stored).not.toHaveProperty('extra');
     expect(item.stamps).toEqual({ wave: 0, heart: 0, cozy: 0, wow: 0, sun: 0 });
+    // the owner key goes back to the browser; only its hash is stored
+    expect(out.ownerKey).toMatch(/^[A-Za-z0-9_-]{20,}$/);
+    expect(item.ownerHash).toBe(hashKey(out.ownerKey!));
+    expect(JSON.stringify(item)).not.toContain(out.ownerKey);
   });
 
   it('lists a home in the town only when asked, with a home and a clean caption', async () => {

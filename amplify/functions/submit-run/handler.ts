@@ -4,7 +4,7 @@
 //    not come from real play throws InvalidLogError and is rejected.
 // 3. Stores the log, the server-computed result, caption and card choice.
 // 4. Returns a short-lived S3 upload slot for the home's link preview picture.
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { S3Client } from '@aws-sdk/client-s3';
@@ -38,7 +38,12 @@ interface Out {
   verified: boolean;
   error: string | null;
   upload?: { url: string; fields: Record<string, string> } | null;
+  /** Secret that lets the browser that shared this home delete it later. Only its hash is stored. */
+  ownerKey?: string | null;
 }
+
+/** sha256 hex, used for owner keys (the key itself is never stored). */
+export const hashKey = (key: string) => createHash('sha256').update(key).digest('hex');
 
 const fail = (error: string): Out => ({ id: null, verified: false, error });
 
@@ -113,6 +118,7 @@ export const handler = async (event: { arguments: Args }): Promise<Out> => {
     : [true, true, true, true];
   const now = new Date().toISOString();
   const id = newId();
+  const ownerKey = randomBytes(16).toString('base64url');
   await db.send(new PutCommand({
     TableName: process.env.RUN_TABLE_NAME,
     Item: {
@@ -129,12 +135,14 @@ export const handler = async (event: { arguments: Args }): Promise<Out> => {
       stamps: { wave: 0, heart: 0, cozy: 0, wow: 0, sun: 0 },
       // only homes can be listed, and only with a caption fit for strangers
       listed: event.arguments.listed === true && home !== null && fitForTown(cleanCaption(event.arguments.caption)),
+      // not in the GraphQL schema, so the public API can never return it
+      ownerHash: hashKey(ownerKey),
       createdAt: now,
       updatedAt: now,
     },
     ConditionExpression: 'attribute_not_exists(id)',
   }));
-  return { id, verified: true, error: null, upload: await previewUpload(id) };
+  return { id, verified: true, error: null, upload: await previewUpload(id), ownerKey };
 };
 
 // Listed homes are shown to strangers, so their captions get a basic check.

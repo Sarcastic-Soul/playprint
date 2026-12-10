@@ -119,3 +119,4 @@
 .town-opt { grid-template-columns: 28px 1fr; border: 3px solid var(--ink); background: var(--paper-3); padding: 8px 10px; row-gap: 2px; }
 .town-opt span:first-of-type { font-weight: 700; }
 .town-opt .small { grid-column: 2; }
+.btn.danger.armed { background: var(--accent); }

@@ -60,6 +60,7 @@ flowchart LR
 |---|---|
 | **Amplify Hosting + Gen2** | Hosts the app; the whole backend is TypeScript in [`amplify/`](amplify/). A hosting rewrite sends `/h/<id>` to the share-page Lambda. |
 | **AWS AppSync** | One GraphQL API with a public key. The key can read a single home by id but cannot list, edit or delete. |
+| **AWS Lambda: delete-run** | The owner deletes their home: it checks the owner key against the stored hash, then removes the run, its S3 picture and its town entry. |
 | **AWS Lambda: submit-run** | The only code path that writes homes. It **re-runs the same TypeScript scoring engine** ([`src/engine`](src/engine)) on the play log, so a result can't be made up. It also checks the home: the land must be one the play offered, every item must fit where the builder allows, and every keepsake must match the verified play. |
 | **AppSync JS resolver + subscription** | `stampRun` adds a stamp with an atomic DynamoDB counter (no Lambda). `onStamp` pushes new stamps live to anyone viewing that home. |
 | **Amazon S3** | Stores each home's 1200×630 link preview, drawn in the browser and uploaded through a 5-minute, size-capped presigned POST. |
@@ -87,19 +88,21 @@ The engine, land generator and placement rules are plain TypeScript shared by th
 ## Honest limits
 
 - Each game is a 90-second snapshot of one day. It's a mirror for reflection, not a measurement of who you are.
-- No accounts means no "delete my home" button yet. Preview pictures expire after 400 days (S3 lifecycle rule); homes stay until removed by hand.
+- No accounts, so **Delete my home** works from the browser that shared it: that browser holds a secret owner key, and the server keeps only its hash. On another device you can't delete it yourself.
 - Captions on town-listed homes get a short word filter, not real moderation. Listing is opt-in, and visitors can only leave fixed stamps, never free text.
 - AI suggestions use rough zones ("back-left"), so sometimes an item doesn't fit; the builder says which.
 - The 3D views need WebGL. Without JavaScript the page shows a text summary.
 - Tested in desktop Chrome and at phone widths, not on a wide range of real devices.
 
-## Built with the AWS Amplify agent skill
+## Built with the AWS Amplify skill (AWS Agent Toolkit)
 
 The backend was built with an AI coding agent using the AWS Amplify skill. It shaped:
 - the Gen2 data schema and its public API key rules;
 - custom mutations, the subscription and the JS resolver;
 - putting functions in the data stack (`resourceGroupName: 'data'`) to avoid stack cycles;
 - the deploy path with `ampx pipeline-deploy`.
+
+Details: [docs/built-with-amplify-skill.md](docs/built-with-amplify-skill.md).
 
 ## Run locally
 

@@ -63,7 +63,34 @@ export async function saveRun(log: RunLog, caption: string, shown: boolean[], ho
     if (errors?.length) return { error: errors[0].message };
     if (!data?.verified || !data.id) return { error: data?.error ?? 'Could not save your world' };
     const up = data.upload ? parse<Upload | null>(data.upload) : null;
+    if (data.ownerKey) rememberOwner(data.id, data.ownerKey);
     return { id: data.id, upload: up && typeof up.url === 'string' ? up : null };
+  } catch {
+    return { error: 'Could not reach the server' };
+  }
+}
+
+// Owner keys live only in this browser: they let it delete homes it shared.
+const ownerSlot = (id: string) => `pp-owner-${id}`;
+function rememberOwner(id: string, key: string) {
+  try { localStorage.setItem(ownerSlot(id), key); } catch { /* private mode: no delete later */ }
+}
+/** True if this browser shared the home with this id (and so can delete it). */
+export function ownsHome(id: string): boolean {
+  try { return !!localStorage.getItem(ownerSlot(id)); } catch { return false; }
+}
+
+/** Delete a home this browser shared: the run, its preview picture and its town entry. */
+export async function deleteRun(id: string): Promise<{ ok: true } | { error: string }> {
+  const c = await client();
+  let key: string | null = null;
+  try { key = localStorage.getItem(ownerSlot(id)); } catch { /* ignore */ }
+  if (!c || !key) return { error: 'You can only delete a home from the browser that shared it' };
+  try {
+    const { data, errors } = await c.mutations.deleteRun({ id, key });
+    if (errors?.length || !data?.ok) return { error: data?.error ?? 'Could not delete it' };
+    try { localStorage.removeItem(ownerSlot(id)); } catch { /* ignore */ }
+    return { ok: true };
   } catch {
     return { error: 'Could not reach the server' };
   }

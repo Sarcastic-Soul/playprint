@@ -2,7 +2,7 @@
 // cards to show, then shares a link. The example result and a world opened
 // from a share link use the same screen in read-only modes.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowCounterClockwise, CheckCircle, DownloadSimple, PencilSimple, ShareNetwork, Shuffle, Sparkle } from '@phosphor-icons/react';
+import { ArrowCounterClockwise, CheckCircle, DownloadSimple, PencilSimple, ShareNetwork, Shuffle, Sparkle, Trash } from '@phosphor-icons/react';
 import { scoreRun, type RunLog, type RunResult } from '../engine';
 import { PocketWorld } from '../world/PocketWorld';
 import { HomeView, type HomeViewHandle } from '../home/HomeView';
@@ -165,6 +165,42 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
     };
   }, [liveId]);
   const shownStamps = stamps ?? (liveId ? NO_STAMPS : null);
+
+  // Delete: only for the browser that shared this home (it holds the owner key).
+  const ownId = mode.kind === 'shared' ? mode.id : liveId;
+  const [canDelete, setCanDelete] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  useEffect(() => {
+    if (!ownId) return setCanDelete(false);
+    let gone = false;
+    void import('../lib/backend').then(({ ownsHome }) => { if (!gone) setCanDelete(ownsHome(ownId)); });
+    return () => { gone = true; };
+  }, [ownId]);
+  useEffect(() => {
+    if (!confirmDelete) return;
+    const t = window.setTimeout(() => setConfirmDelete(false), 5000);
+    return () => clearTimeout(t);
+  }, [confirmDelete]);
+  const removeHome = async () => {
+    if (!ownId) return;
+    if (!confirmDelete) return setConfirmDelete(true);
+    setBusy(true);
+    const { deleteRun } = await import('../lib/backend');
+    const res = await deleteRun(ownId);
+    setBusy(false);
+    setConfirmDelete(false);
+    if ('error' in res) return setStatus(`${res.error}.`);
+    if (mode.kind === 'shared') {
+      window.location.assign(window.location.pathname);
+      return;
+    }
+    saved.current = null;
+    setLiveId(null);
+    setStamps(null);
+    setCanDelete(false);
+    setStatus('Deleted. The link no longer works. Share again to make a new one.');
+  };
+
   const stampKey = mode.kind === 'shared' ? `pp-stamp-${mode.id}` : '';
   const [stamped, setStamped] = useState<string | null>(() => (stampKey ? localStorage.getItem(stampKey) : null));
   const leaveStamp = async (k: Stamp) => {
@@ -265,6 +301,11 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
             </button>
             <button className="btn alt small" onClick={download}><DownloadSimple weight="bold" size={20} aria-hidden /> Save image</button>
           </>
+        )}
+        {canDelete && (
+          <button className={`btn alt small danger ${confirmDelete ? 'armed' : ''}`} onClick={removeHome} disabled={busy}>
+            <Trash weight="bold" size={20} aria-hidden /> {confirmDelete ? 'Tap again to delete for good' : 'Delete my home'}
+          </button>
         )}
         <p className="small soft" role="status" aria-live="polite">{status}</p>
       </div>

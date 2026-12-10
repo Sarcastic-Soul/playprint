@@ -4,12 +4,13 @@ import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { EventSourceMapping, FunctionUrlAuthType, StartingPosition } from 'aws-cdk-lib/aws-lambda';
 import { BlockPublicAccess, Bucket, HttpMethods } from 'aws-cdk-lib/aws-s3';
 import { data } from './data/resource';
+import { deleteRun } from './functions/delete-run/resource';
 import { designRoom } from './functions/design-room/resource';
 import { runStats } from './functions/run-stats/resource';
 import { sharePage } from './functions/share-page/resource';
 import { submitRun } from './functions/submit-run/resource';
 
-const backend = defineBackend({ data, submitRun, designRoom, sharePage, runStats });
+const backend = defineBackend({ data, submitRun, designRoom, sharePage, runStats, deleteRun });
 
 // Every function lives in the data stack (resourceGroupName 'data'), so
 // tables, the bucket and functions can reference each other without
@@ -67,6 +68,14 @@ const mapping = new EventSourceMapping(dataStack, 'RunStatsStream', {
 // the stream read permission must exist before the mapping is created
 const streamGrant = backend.runStats.resources.lambda.role?.node.tryFindChild('DefaultPolicy');
 if (streamGrant) mapping.node.addDependency(streamGrant);
+
+// ---- delete-run: the owner removes their home, preview and town entry
+runTable.grantReadWriteData(backend.deleteRun.resources.lambda);
+statsTable.grantReadWriteData(backend.deleteRun.resources.lambda);
+shareBucket.grantDelete(backend.deleteRun.resources.lambda);
+backend.deleteRun.addEnvironment('RUN_TABLE_NAME', runTable.tableName);
+backend.deleteRun.addEnvironment('STATS_TABLE_NAME', statsTable.tableName);
+backend.deleteRun.addEnvironment('SHARE_BUCKET', shareBucket.bucketName);
 
 // ---- design-room: Amazon Bedrock (Nova Lite), plus the daily cap counter
 statsTable.grantWriteData(backend.designRoom.resources.lambda);

@@ -1,4 +1,5 @@
 import { type ClientSchema, a, defineData } from '@aws-amplify/backend';
+import { deleteRun } from '../functions/delete-run/resource';
 import { designRoom } from '../functions/design-room/resource';
 import { submitRun } from '../functions/submit-run/resource';
 
@@ -48,7 +49,23 @@ const schema = a.schema({
     error: a.string(),
     /** Presigned S3 POST ({ url, fields }) for the share preview picture. */
     upload: a.json(),
+    /** Secret for deleteRun; the browser keeps it, the server stores only its hash. */
+    ownerKey: a.string(),
   }),
+
+  DeleteResult: a.customType({
+    ok: a.boolean().required(),
+    error: a.string(),
+  }),
+
+  // The owner (the browser holding the key from submitRun) deletes a home:
+  // the run, its preview picture and its place in the town.
+  deleteRun: a
+    .mutation()
+    .arguments({ id: a.id().required(), key: a.string().required() })
+    .returns(a.ref('DeleteResult'))
+    .handler(a.handler.function(deleteRun))
+    .authorization((allow) => [allow.publicApiKey()]),
 
   StampResult: a.customType({
     id: a.id().required(),
