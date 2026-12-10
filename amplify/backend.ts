@@ -6,6 +6,9 @@ import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { EventSourceMapping, FunctionUrlAuthType, StartingPosition } from 'aws-cdk-lib/aws-lambda';
 import { BlockPublicAccess, Bucket, EventType, HttpMethods } from 'aws-cdk-lib/aws-s3';
 import { LambdaDestination } from 'aws-cdk-lib/aws-s3-notifications';
+import { Queue } from 'aws-cdk-lib/aws-sqs';
+import { SqsDlq } from 'aws-cdk-lib/aws-lambda-event-sources';
+import { Alarm, Dashboard, GraphWidget, MathExpression, Metric, TreatMissingData } from 'aws-cdk-lib/aws-cloudwatch';
 import { checkPreview } from './functions/check-preview/resource';
 import { data } from './data/resource';
 import { deleteRun } from './functions/delete-run/resource';
@@ -88,6 +91,9 @@ const mapping = new EventSourceMapping(dataStack, 'RunStatsStream', {
   maxBatchingWindow: Duration.seconds(5),
   retryAttempts: 2,
   bisectBatchOnError: true,
+  // records that still fail after the retries are kept here (14 days)
+  // instead of being dropped
+  onFailure: new SqsDlq(new Queue(dataStack, 'RunStatsFailed', { retentionPeriod: Duration.days(14), enforceSSL: true })),
 });
 // the stream read permission must exist before the mapping is created
 const streamGrant = backend.runStats.resources.lambda.role?.node.tryFindChild('DefaultPolicy');
@@ -108,6 +114,34 @@ backend.designRoom.resources.lambda.addToRolePolicy(new PolicyStatement({
   actions: ['bedrock:InvokeModel'],
   resources: [`arn:aws:bedrock:${dataStack.region}::foundation-model/amazon.nova-lite-v1:0`],
 }));
+
+// ---- one CloudWatch dashboard and two alarms (no actions: they show red in the console)
+const fns = {
+  'submit-run': backend.submitRun, 'design-room': backend.designRoom, 'share-page': backend.sharePage,
+  'run-stats': backend.runStats, 'delete-run': backend.deleteRun, 'check-preview': backend.checkPreview,
+};
+const appsync = (metricName: string) => new Metric({
+  namespace: 'AWS/AppSync', metricName, label: metricName, statistic: 'Sum', period: Duration.hours(1),
+  dimensionsMap: { GraphQLAPIId: backend.data.resources.graphqlApi.apiId },
+});
+const lambdaErrors = new MathExpression({
+  expression: Object.keys(fns).map((_, i) => `e${i}`).join(' + '), label: 'Lambda errors (all)', period: Duration.hours(1),
+  usingMetrics: Object.fromEntries(Object.values(fns).map((f, i) => [`e${i}`, f.resources.lambda.metricErrors({ period: Duration.hours(1) })])),
+});
+new Dashboard(dataStack, 'PlayprintDashboard', {
+  dashboardName: 'playprint',
+  widgets: [[
+    new GraphWidget({ title: 'AppSync requests and errors', width: 12, left: [appsync('Requests')], right: [appsync('4XXError'), appsync('5XXError')] }),
+    new GraphWidget({ title: 'Lambda invocations', width: 12, left: Object.entries(fns).map(([n, f]) => f.resources.lambda.metricInvocations({ label: n, period: Duration.hours(1) })) }),
+  ], [
+    new GraphWidget({ title: 'Lambda errors', width: 12, left: Object.entries(fns).map(([n, f]) => f.resources.lambda.metricErrors({ label: n, period: Duration.hours(1) })) }),
+    new GraphWidget({ title: 'Lambda duration (p90, ms)', width: 12, left: Object.entries(fns).map(([n, f]) => f.resources.lambda.metricDuration({ label: n, statistic: 'p90', period: Duration.hours(1) })) }),
+  ]],
+});
+new Alarm(dataStack, 'LambdaErrorsAlarm', {
+  alarmName: 'playprint-lambda-errors', metric: lambdaErrors, threshold: 5, evaluationPeriods: 1,
+  treatMissingData: TreatMissingData.NOT_BREACHING, alarmDescription: '5+ Lambda errors in an hour, across all Playprint functions',
+});
 
 backend.addOutput({ custom: { sharePageUrl: shareUrl.url } });
 
