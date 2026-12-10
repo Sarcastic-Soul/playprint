@@ -5,7 +5,7 @@
 [![CI](https://github.com/Sarcastic-Soul/playprint/actions/workflows/ci.yml/badge.svg)](https://github.com/Sarcastic-Soul/playprint/actions/workflows/ci.yml)
 
 - **Live app:** https://main.dcm7xr6mh0a1c.amplifyapp.com
-- **Try it in 10 seconds:** [the example home](https://main.dcm7xr6mh0a1c.amplifyapp.com/?example), [the town](https://main.dcm7xr6mh0a1c.amplifyapp.com/?town), [every land, house and keepsake](https://main.dcm7xr6mh0a1c.amplifyapp.com/?gallery)
+- **Try it in 10 seconds:** [the example home](https://main.dcm7xr6mh0a1c.amplifyapp.com/?example), [the town](https://main.dcm7xr6mh0a1c.amplifyapp.com/?town), [a demo group](https://main.dcm7xr6mh0a1c.amplifyapp.com/?g=demo), [every land, house and keepsake](https://main.dcm7xr6mh0a1c.amplifyapp.com/?gallery)
 - **Category:** Personal Expression (AWS Amplify Your Ideas competition)
 
 ![Start page: introduce yourself with a home](docs/img/start.png)
@@ -28,7 +28,11 @@ Anyone joining a new group (a class, a team, a club or a group chat) who is aske
 
 3. **Pick a land.** Your play offers three of six lands (meadow, beach, desert, jungle, mountain, snow): bold pumping raises mountains, warm offers bring the beach, tidy tapping makes the desert. See [docs/home.md](docs/home.md).
 4. **Build.** Pick a house and colors, then place things outside and furniture inside. Or type what you want ("a cozy reading corner with a cat") and Amazon Bedrock suggests things from the catalog.
-5. **Share.** The link shows a picture of your home in WhatsApp, Discord or Slack. Visitors see each keepsake tagged like *"Pump It: said careful, played bold"*, look inside, and leave a stamp that shows up live on your page. You can also list your home in the town, so people can visit it at random.
+5. **See what your play said.** The keepsakes arrive in your yard one at a time: *"You said careful. Your balloons say bold."* The Stuck Lock gets its own twist screen first (it was built never to open).
+6. **Share.** The link shows a picture of your home in WhatsApp, Discord or Slack. Visitors first guess how you played each game, then see the keepsake that answers it (only their score is kept, as a "friends got 60% right" line on your page). They can look inside and leave a stamp, which appears live as a small sign by your front door. You can also list your home in the town, so people can visit it at random.
+7. **Groups.** A class or team makes a group code (`?g=cs101`). Everyone who plays from that link can add their home, and the group page shows all the homes plus what the group's play says together, as counts only: *"5 of 6 kept more coins than they said."* Try [the demo group](https://main.dcm7xr6mh0a1c.amplifyapp.com/?g=demo), made of labelled sample players.
+
+Small sounds (made in code with WebAudio, no audio files) go with each game, with one mute switch.
 
 ![A home with keepsakes in the yard, each tagged with what the play said](docs/img/home-keepsakes.png)
 
@@ -60,13 +64,13 @@ flowchart LR
 |---|---|
 | **Amplify Hosting + Gen2** | Hosts the app; the whole backend is TypeScript in [`amplify/`](amplify/). A hosting rewrite sends `/h/<id>` to the share-page Lambda. |
 | **AWS AppSync** | One GraphQL API with a public key. The key can read a single home by id but cannot list, edit or delete. |
-| **AWS Lambda: delete-run** | The owner deletes their home: it checks the owner key against the stored hash, then removes the run, its S3 picture and its town entry. |
+| **AWS Lambda: delete-run** | The owner deletes their home: it checks the owner key against the stored hash, then removes the run, its S3 picture, and its town and group entries. |
 | **AWS Lambda: submit-run** | The only code path that writes homes. It **re-runs the same TypeScript scoring engine** ([`src/engine`](src/engine)) on the play log, so a result must come from a possible play of these games, and it can't be edited after the fact. (It can't prove the person played honestly; nothing without accounts can.) It also checks the home: the land must be one the play offered, every item must fit where the builder allows, and every keepsake must match the verified play. |
 | **AppSync JS resolver + subscription** | `stampRun` adds a stamp with an atomic DynamoDB counter (no Lambda). `onStamp` pushes new stamps live to anyone viewing that home. |
 | **Amazon S3** | Stores each home's 1200×630 link preview, drawn in the browser and uploaded through a 5-minute, size-capped presigned POST. |
 | **Lambda Function URL: share-page** | Serves `/h/<id>` with that home's title and picture in the Open Graph tags, because chat apps don't run JavaScript. It then sends people on to the app. |
 | **Amazon Bedrock (Nova Lite)** | "Describe it" in the builder. A forced tool call whose JSON schema only allows catalog ids, our zones and palette colors. The server filters the answer again, and the browser places items with the builder's own rules. |
-| **DynamoDB Streams + Lambda: run-stats** | Keeps anonymous totals (homes per land, stamps, AI designs) and the town list. Shown at [`?stats`](https://main.dcm7xr6mh0a1c.amplifyapp.com/?stats). No cookies, no tracking. |
+| **DynamoDB Streams + Lambda: run-stats** | Keeps anonymous totals (homes per land, stamps, guesses, AI designs), the town list and each group's list. Shown at [`?stats`](https://main.dcm7xr6mh0a1c.amplifyapp.com/?stats). No cookies, no tracking. |
 
 The engine, land generator and placement rules are plain TypeScript shared by the browser and the Lambdas, so what you see is exactly what the server checked.
 
@@ -90,6 +94,7 @@ The engine, land generator and placement rules are plain TypeScript shared by th
 
 - Each game is a 90-second snapshot of one day. It's a mirror for reflection, not a measurement of who you are.
 - No accounts, so **Delete my home** works from the browser that shared it: that browser holds a secret owner key, and the server keeps only its hash. On another device you can't delete it yourself.
+- Group pages are open to anyone with the group link, like a shared doc link. Group codes get the same word filter as captions.
 - Captions on town-listed homes get a short word filter, not real moderation. Listing is opt-in, and visitors can only leave fixed stamps, never free text.
 - AI suggestions use rough zones ("back-left"), so sometimes an item doesn't fit; the builder says which.
 - The 3D views need WebGL. Without JavaScript the page shows a text summary.
