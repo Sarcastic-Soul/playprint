@@ -30,7 +30,9 @@ export const HomeView = forwardRef<HomeViewHandle, {
   compact?: boolean;
   /** Tag text for an item id, e.g. what a keepsake says about the play. Falls back to the item name. */
   itemLabel?: (id: string) => string | undefined;
-}>(function HomeView({ params, seed, design, ariaLabel, start = 'home', compact = false, itemLabel }, ref) {
+  /** Show the Home / Island / Inside buttons (off for a hero picture). */
+  controls?: boolean;
+}>(function HomeView({ params, seed, design, ariaLabel, start = 'home', compact = false, itemLabel, controls = true }, ref) {
   const stage = useRef<HomeStage | null>(null);
   const [mode, setMode] = useState<HomeViewMode>(start);
   const made = useMemo(() => generateLand(params, design.biome, seed), [params, design.biome, seed]);
@@ -116,13 +118,13 @@ export const HomeView = forwardRef<HomeViewHandle, {
           ))}
         </ul>
       )}
-      <div className="view-mode" role="group" aria-label="View">
+      {controls && <div className="view-mode" role="group" aria-label="View">
         {MODES.map(({ id, label, Icon }) => (
           <button key={id} className={`btn small ${mode === id ? '' : 'alt'}`} aria-pressed={mode === id} onClick={() => show(id)}>
             <Icon weight="bold" size={18} aria-hidden /> {label}
           </button>
         ))}
-      </div>
+      </div>}
     </div>
   );
 });

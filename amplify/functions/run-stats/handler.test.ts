@@ -6,7 +6,7 @@ vi.mock('@aws-sdk/lib-dynamodb', () => ({
   DynamoDBDocumentClient: { from: () => ({ send: async (cmd: { input: Record<string, unknown> }) => { sent.push(cmd); return {}; } }) },
   UpdateCommand: class { constructor(public input: unknown) {} },
 }));
-const { handler, tally } = await import('./handler');
+const { handler, tally, newTownIds } = await import('./handler');
 
 const rec = (eventName: 'INSERT' | 'MODIFY', now: object, old?: object) => ({ eventName, dynamodb: { NewImage: marshall(now), ...(old ? { OldImage: marshall(old) } : {}) } });
 
@@ -30,5 +30,19 @@ describe('run-stats', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].input.UpdateExpression).toMatch(/^ADD #k0 :v0, #k1 :v1, #k2 :v2 SET/);
     expect(sent[0].input.Key).toEqual({ id: 'global' });
+  });
+
+  it('adds listed homes to the town list', async () => {
+    sent.length = 0;
+    const recs = [
+      rec('INSERT', { id: 'a', listed: true, home: { biome: 'beach' } }),
+      rec('INSERT', { id: 'b', listed: false, home: { biome: 'beach' } }),
+      rec('INSERT', { id: 'c', listed: true }),
+    ];
+    expect(newTownIds(recs)).toEqual(['a']);
+    await handler({ Records: recs });
+    const town = sent.find((c) => (c.input.Key as { id: string }).id === 'town');
+    expect(town?.input.ExpressionAttributeValues).toMatchObject({ ':ids': ['a'] });
+    expect(town?.input.ConditionExpression).toMatch(/size\(town\) < :max/);
   });
 });

@@ -19,6 +19,8 @@ const schema = a.schema({
       home: a.json(),
       /** Visitor stamp counts, e.g. { wave: 3, heart: 1 }. Only stampRun changes them. */
       stamps: a.json(),
+      /** The owner chose to list this home in the town (random visits). */
+      listed: a.boolean(),
     })
     .authorization((allow) => [allow.publicApiKey().to(['get'])]),
 
@@ -35,6 +37,8 @@ const schema = a.schema({
       mountain: a.integer(),
       snow: a.integer(),
       designs: a.integer(),
+      /** On the "town" item: ids of homes their owners listed, oldest first. */
+      town: a.string().array(),
     })
     .authorization((allow) => [allow.publicApiKey().to(['get'])]),
 
@@ -64,6 +68,7 @@ const schema = a.schema({
       caption: a.string(),
       shown: a.boolean().array(),
       home: a.json(),
+      listed: a.boolean(),
     })
     .returns(a.ref('SubmitResult'))
     .handler(a.handler.function(submitRun))

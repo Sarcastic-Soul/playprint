@@ -30,6 +30,7 @@ interface Args {
   caption?: string | null;
   shown?: (boolean | null)[] | null;
   home?: unknown;
+  listed?: boolean | null;
 }
 
 interface Out {
@@ -126,6 +127,8 @@ export const handler = async (event: { arguments: Args }): Promise<Out> => {
       shown,
       home,
       stamps: { wave: 0, heart: 0, cozy: 0, wow: 0, sun: 0 },
+      // only homes can be listed, and only with a caption fit for strangers
+      listed: event.arguments.listed === true && home !== null && fitForTown(cleanCaption(event.arguments.caption)),
       createdAt: now,
       updatedAt: now,
     },
@@ -133,6 +136,16 @@ export const handler = async (event: { arguments: Args }): Promise<Out> => {
   }));
   return { id, verified: true, error: null, upload: await previewUpload(id) };
 };
+
+// Listed homes are shown to strangers, so their captions get a basic check.
+// Not a full moderation system: a short list of words that should never be
+// on the town page. A blocked caption just keeps the home unlisted.
+const BLOCKED = ['fuck', 'shit', 'cunt', 'nigg', 'fag', 'retard', 'whore', 'slut', 'rape', 'nazi', 'kill yourself', 'kys', 'porn', 'dick', 'pussy', 'bitch'];
+export function fitForTown(caption: string | null | undefined): boolean {
+  const swaps: Record<string, string> = { '!': 'i', '1': 'i', '|': 'i', '0': 'o', '$': 's', '5': 's', '@': 'a', '4': 'a', '3': 'e', '7': 't' };
+  const t = (caption ?? '').toLowerCase().replace(/[!1|0$5@437]/g, (c) => swaps[c]).replace(/[^a-z ]/g, '');
+  return !BLOCKED.some((w) => t.includes(w)) && !/https?:|www\.|\.(com|net|org)\b/i.test(caption ?? '');
+}
 
 /** A presigned POST for og/<id>.png: PNG only, size-capped, valid for 5 minutes. Null if not set up. */
 async function previewUpload(id: string): Promise<{ url: string; fields: Record<string, string> } | null> {

@@ -1,12 +1,13 @@
 // Entry. `?dev=<name>` mounts a single dev preview from src/dev/<name>.tsx
 // (used while building each game or the world on its own). Otherwise the
 // main app flow. `?gallery` shows every land, house and item; `?stats` the
-// anonymous totals.
+// anonymous totals; `?town` the homes people listed.
 import { lazy, Suspense, type ComponentType } from 'react';
 import { Flow } from './app/Flow';
 
 const Gallery = lazy(() => import('./app/Gallery'));
 const Stats = lazy(() => import('./app/Stats'));
+const Town = lazy(() => import('./app/Town'));
 
 const devModules = import.meta.glob<{ default: ComponentType }>('./dev/*.tsx');
 // Created once at module load, never during render.
@@ -35,6 +36,13 @@ export default function App() {
     return (
       <Suspense fallback={null}>
         <Gallery />
+      </Suspense>
+    );
+  }
+  if (new URLSearchParams(window.location.search).has('town')) {
+    return (
+      <Suspense fallback={null}>
+        <Town />
       </Suspense>
     );
   }

@@ -55,11 +55,11 @@ export function readStamps(v: unknown): Stamps {
 export interface Upload { url: string; fields: Record<string, string> }
 
 /** Verify and store a run. Returns its share id (and a preview upload slot), or an error message. */
-export async function saveRun(log: RunLog, caption: string, shown: boolean[], home?: HomeDesign | null): Promise<{ id: string; upload: Upload | null } | { error: string }> {
+export async function saveRun(log: RunLog, caption: string, shown: boolean[], home?: HomeDesign | null, listed = false): Promise<{ id: string; upload: Upload | null } | { error: string }> {
   const c = await client();
   if (!c) return { error: 'Sharing is not set up in this build' };
   try {
-    const { data, errors } = await c.mutations.submitRun({ log: JSON.stringify(log), caption, shown, home: home ? JSON.stringify(home) : undefined });
+    const { data, errors } = await c.mutations.submitRun({ log: JSON.stringify(log), caption, shown, home: home ? JSON.stringify(home) : undefined, listed });
     if (errors?.length) return { error: errors[0].message };
     if (!data?.verified || !data.id) return { error: data?.error ?? 'Could not save your world' };
     const up = data.upload ? parse<Upload | null>(data.upload) : null;
@@ -161,6 +161,24 @@ export async function getStats(): Promise<AppStats | null> {
   } catch {
     return null;
   }
+}
+
+/** Ids of homes listed in the town, newest first. */
+export async function getTown(): Promise<string[]> {
+  const c = await client();
+  if (!c) return [];
+  try {
+    const { data } = await c.models.Stats.get({ id: 'town' });
+    return (data?.town ?? []).filter((x): x is string => typeof x === 'string').reverse();
+  } catch {
+    return [];
+  }
+}
+
+/** A random listed home id (not `except`), or null if the town is empty. */
+export async function randomHome(except?: string): Promise<string | null> {
+  const ids = (await getTown()).filter((x) => x !== except);
+  return ids.length ? ids[Math.floor(Math.random() * ids.length)] : null;
 }
 
 export type AiWhere = 'house' | 'outside' | 'inside';

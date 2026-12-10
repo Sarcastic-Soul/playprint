@@ -1,9 +1,9 @@
 // The whole ~90 s flow: home -> notice + Say sliders -> 4 games, each
 // followed by a card where the world grows -> finish and share.
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Eye, Play, ChartBar, SquaresFour } from '@phosphor-icons/react';
+import { ArrowRight, Eye, Play, ChartBar, Shuffle, SquaresFour } from '@phosphor-icons/react';
 import {
-  ENGINE_VERSION, SAY_PROMPTS, portraitParams, sayVsPlayPartial, scoreBombSquad, scorePumpIt, scoreSplitPot, scoreStuckLock,
+  ENGINE_VERSION, SAY_PROMPTS, portraitParams, sayVsPlayPartial, scoreBombSquad, scorePumpIt, scoreRun, scoreSplitPot, scoreStuckLock,
   type RunLog, type SayRatings, type Scores, type Trait,
 } from '../engine';
 import { PumpIt } from '../games/pumpIt/PumpIt';
@@ -17,6 +17,7 @@ import { Result } from './Result';
 import { EXAMPLE_CAPTION, EXAMPLE_RUN, exampleHome } from './example';
 import type { SavedRun } from '../lib/backend';
 import { Builder } from '../home/Builder';
+import { HomeView } from '../home/HomeView';
 import { earnedKeepsakes } from '../home/keepsakes';
 import { defaultDesign } from '../home/design';
 import { generateLand } from '../home/land';
@@ -38,8 +39,8 @@ type Step =
 
 const TRAITS: Trait[] = ['risk', 'impulse', 'fairness', 'persistence'];
 const GAME_NAMES = ['Pump It', 'Bomb Squad', 'Split the Pot', 'The Stuck Lock'];
-const DEMO_PARAMS = { shape: 0.72, texture: 0.25, warmth: 0.6, edge: 0.4, motion: 0.8 };
-const ALL_BUILT = { shape: true, texture: true, color: true, motion: true };
+// the hero shows the bundled example home, scored like any run
+const EXAMPLE_PARAMS = scoreRun(EXAMPLE_RUN).portrait;
 const FILL = { width: '100%', height: '100%' };
 
 const builtAfter = (i: number) => ({ shape: i >= 0, texture: i >= 1, color: i >= 2, motion: i >= 3 });
@@ -91,13 +92,13 @@ export function Flow() {
     return (
       <main className="app home">
         <div className="home-hero">
-          <PocketWorld params={DEMO_PARAMS} built={ALL_BUILT} size="hero" style={FILL} interactive ariaLabel="An example pocket world: an island with peaks, tidy rows, a bridge and a windmill" />
-          <h1 className="display home-title"><span>Your play builds</span><br /><span>a tiny world.</span></h1>
+          <HomeView params={EXAMPLE_PARAMS} seed={EXAMPLE_RUN.seed} design={exampleHome()} start="land" controls={false} ariaLabel="An example home on an island picked by play, with a keepsake from each game in the yard." />
+          <h1 className="display home-title"><span>Introduce yourself</span><br /><span>with a home.</span></h1>
           <span className="sticker display">90<small>sec</small></span>
         </div>
         <div className="home-body">
           <p className="lede">
-            Rate yourself, play 4 tiny games, and watch your moves build a pocket world. Every part of it links back to what you did and the research behind it.
+            New class, team or group chat? Skip the bio. Rate yourself, play 4 tiny games, and your play picks your island and leaves a keepsake from each game in your yard. Build the house, send the link, and friends visit to see what your play said about you.
           </p>
           <button className="btn" onClick={() => go({ kind: 'say' })}>
             <Play weight="fill" size={24} aria-hidden /> Play (90 s)
@@ -105,6 +106,9 @@ export function Flow() {
           <button className="link" onClick={() => go({ kind: 'example' })}>
             <Eye weight="bold" size={18} aria-hidden /> See an example result
           </button>
+          <a className="link" href="?town">
+            <Shuffle weight="bold" size={18} aria-hidden /> Visit the town
+          </a>
           <a className="link" href="?gallery">
             <SquaresFour weight="bold" size={18} aria-hidden /> See every land, house and item
           </a>

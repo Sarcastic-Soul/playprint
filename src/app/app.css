@@ -114,3 +114,8 @@
   @keyframes live { 50% { opacity: 0.35; } }
 }
 @media (prefers-reduced-motion: reduce) { .stamps.fresh .stamp-row { animation: none; } }
+
+/* Opt-in to the town, above the share button */
+.town-opt { grid-template-columns: 28px 1fr; border: 3px solid var(--ink); background: var(--paper-3); padding: 8px 10px; row-gap: 2px; }
+.town-opt span:first-of-type { font-weight: 700; }
+.town-opt .small { grid-column: 2; }

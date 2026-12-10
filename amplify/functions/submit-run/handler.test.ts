@@ -55,6 +55,24 @@ describe('submit-run', () => {
     expect(item.stamps).toEqual({ wave: 0, heart: 0, cozy: 0, wow: 0, sun: 0 });
   });
 
+  it('lists a home in the town only when asked, with a home and a clean caption', async () => {
+    process.env.SUBMIT_ENABLED = 'true';
+    const home = JSON.stringify(exampleHome());
+    const last = () => (sent.at(-1) as { Item: Record<string, unknown> }).Item.listed;
+    await handler({ arguments: { log: EXAMPLE_RUN, home, caption: 'My little hut', listed: true } });
+    expect(last()).toBe(true);
+    await handler({ arguments: { log: EXAMPLE_RUN, home, caption: 'My little hut' } });
+    expect(last()).toBe(false);
+    await handler({ arguments: { log: EXAMPLE_RUN, caption: 'no home', listed: true } });
+    expect(last()).toBe(false);
+    await handler({ arguments: { log: EXAMPLE_RUN, home, caption: 'visit www.spam.com', listed: true } });
+    expect(last()).toBe(false);
+    await handler({ arguments: { log: EXAMPLE_RUN, home, caption: 'sh!t hut', listed: true } });
+    expect(last()).toBe(false); // common letter swaps are undone first
+    await handler({ arguments: { log: EXAMPLE_RUN, home, caption: 'SHIT hut', listed: true } });
+    expect(last()).toBe(false);
+  });
+
   it('refuses a home on a land the play did not offer, or with a blocked item', async () => {
     process.env.SUBMIT_ENABLED = 'true';
     const offLand = { ...exampleHome(), biome: 'snow' };

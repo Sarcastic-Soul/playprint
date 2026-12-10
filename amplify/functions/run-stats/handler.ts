@@ -14,6 +14,20 @@ interface StreamRecord {
 
 const sum = (m: unknown) => (m && typeof m === 'object' ? Object.values(m as Record<string, unknown>).reduce<number>((a, v) => a + (typeof v === 'number' ? v : 0), 0) : 0);
 
+/** Ids of newly saved homes whose owners listed them in the town. */
+export function newTownIds(records: StreamRecord[]): string[] {
+  const ids: string[] = [];
+  for (const r of records) {
+    if (r.eventName !== 'INSERT' || !r.dynamodb?.NewImage) continue;
+    const now = unmarshall(r.dynamodb.NewImage);
+    if (now.listed === true && typeof now.id === 'string' && now.home) ids.push(now.id);
+  }
+  return ids;
+}
+
+/** Most homes the town list holds (the item stays well under DynamoDB's 400 KB). */
+export const TOWN_MAX = 5000;
+
 /** What a batch of stream records adds to the totals. */
 export function tally(records: StreamRecord[]): Record<string, number> {
   const t: Record<string, number> = {};
@@ -36,6 +50,20 @@ export function tally(records: StreamRecord[]): Record<string, number> {
 }
 
 export async function handler(event: { Records?: StreamRecord[] }): Promise<void> {
+  const town = newTownIds(event.Records ?? []);
+  if (town.length) {
+    const now = new Date().toISOString();
+    await ddb.send(new UpdateCommand({
+      TableName: process.env.STATS_TABLE_NAME,
+      Key: { id: 'town' },
+      UpdateExpression: 'SET town = list_append(if_not_exists(town, :none), :ids), createdAt = if_not_exists(createdAt, :now), updatedAt = :now, #t = :t',
+      ConditionExpression: 'attribute_not_exists(town) OR size(town) < :max',
+      ExpressionAttributeNames: { '#t': '__typename' },
+      ExpressionAttributeValues: { ':none': [], ':ids': town, ':now': now, ':t': 'Stats', ':max': TOWN_MAX },
+    })).catch((e: { name?: string }) => {
+      if (e.name !== 'ConditionalCheckFailedException') throw e; // full: stop listing
+    });
+  }
   const t = tally(event.Records ?? []);
   const keys = Object.keys(t);
   if (!keys.length) return;

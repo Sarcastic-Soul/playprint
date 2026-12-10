@@ -2,7 +2,7 @@
 // cards to show, then shares a link. The example result and a world opened
 // from a share link use the same screen in read-only modes.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowCounterClockwise, CheckCircle, DownloadSimple, PencilSimple, ShareNetwork, Sparkle } from '@phosphor-icons/react';
+import { ArrowCounterClockwise, CheckCircle, DownloadSimple, PencilSimple, ShareNetwork, Shuffle, Sparkle } from '@phosphor-icons/react';
 import { scoreRun, type RunLog, type RunResult } from '../engine';
 import { PocketWorld } from '../world/PocketWorld';
 import { HomeView, type HomeViewHandle } from '../home/HomeView';
@@ -57,6 +57,7 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const saved = useRef<{ key: string; id: string } | null>(null);
+  const [listed, setListed] = useState(false);
   const worldRef = useRef<HTMLDivElement>(null);
   const homeRef = useRef<HomeViewHandle>(null);
 
@@ -73,10 +74,10 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
   const shareUrl = async (): Promise<string> => {
     const base = window.location.origin + window.location.pathname;
     if (mode.kind !== 'own') return base + (mode.kind === 'example' ? '?example' : window.location.search);
-    const key = JSON.stringify([caption, shown, home]);
+    const key = JSON.stringify([caption, shown, home, listed]);
     if (saved.current?.key === key) return linkFor(saved.current.id);
     const { saveRun, uploadPreview } = await import('../lib/backend');
-    const res = await saveRun(run, caption, shown, home);
+    const res = await saveRun(run, caption, shown, home, listed);
     if ('error' in res) {
       setStatus(`${res.error}. Sharing a link to the app instead.`);
       return base;
@@ -113,6 +114,17 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
     } catch {
       setStatus((s) => s || 'Sharing was cancelled.');
     } finally {
+      setBusy(false);
+    }
+  };
+
+  const visitAnother = async () => {
+    setBusy(true);
+    const { randomHome } = await import('../lib/backend');
+    const next = await randomHome(mode.kind === 'shared' ? mode.id : undefined);
+    if (next) window.location.assign(`${window.location.pathname}?w=${next}`);
+    else {
+      setStatus('No other homes in the town yet.');
       setBusy(false);
     }
   };
@@ -231,9 +243,23 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
 
       <div className="actions">
         {readOnly ? (
-          <button className="btn" onClick={onPlayAgain}><Sparkle weight="fill" size={24} aria-hidden /> Build your own {noun}</button>
+          <>
+            <button className="btn" onClick={onPlayAgain}><Sparkle weight="fill" size={24} aria-hidden /> Build your own {noun}</button>
+            {home && (
+              <button className="btn alt small" onClick={visitAnother} disabled={busy}>
+                <Shuffle weight="bold" size={20} aria-hidden /> Visit another home
+              </button>
+            )}
+          </>
         ) : (
           <>
+            {home && mode.kind === 'own' && (
+              <label className="pick-row town-opt">
+                <input type="checkbox" checked={listed} onChange={(e) => setListed(e.target.checked)} />
+                <span>Add my home to the town</span>
+                <span className="soft small">Anyone can then visit it at random. Off by default: only people with your link can see it.</span>
+              </label>
+            )}
             <button className="btn" onClick={share} disabled={busy} aria-busy={busy}>
               <ShareNetwork weight="bold" size={24} aria-hidden /> {busy ? 'Saving...' : 'Share'}
             </button>
