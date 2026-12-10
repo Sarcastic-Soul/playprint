@@ -89,6 +89,7 @@ export function systemPrompt(where: Where, biome: BiomeId): string {
     `The land is ${land}.`,
     `Pick 3 to ${MAX_ITEMS[where]} things that match the request. Use only these ids:`,
     catalogFor(where, biome),
+    'First include something for every thing or idea the person names (a cat means cat-bed, reading means bookshelf and a chair, music means record-player or guitar-stand), then add a few things that fit the mood.',
     'Zones are seen from the front door: back is the far side. Put big things against the back or sides and leave the front open.',
     'Use the color field only for things that have a color. Repeat an id only when it makes sense (for example two chairs).',
     'If the request is not about a home, pick a cozy default that suits the land.',

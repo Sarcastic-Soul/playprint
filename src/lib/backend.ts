@@ -40,10 +40,15 @@ export type Stamp = (typeof STAMPS)[number];
 export type Stamps = Record<Stamp, number>;
 const NO_STAMPS: Stamps = { wave: 0, heart: 0, cozy: 0, wow: 0, sun: 0 };
 
-function readStamps(v: unknown): Stamps {
-  const o = (typeof v === 'string' ? JSON.parse(v) : v) as Partial<Record<Stamp, unknown>> | null;
+export function readStamps(v: unknown): Stamps {
+  // AWSJSON can arrive encoded once or twice depending on the operation
+  let o = v;
+  for (let i = 0; i < 3 && typeof o === 'string'; i++) {
+    try { o = JSON.parse(o); } catch { o = null; }
+  }
+  const m = o as Partial<Record<Stamp, unknown>> | null;
   const out = { ...NO_STAMPS };
-  for (const k of STAMPS) out[k] = Number(o?.[k]) || 0;
+  for (const k of STAMPS) out[k] = Number(m?.[k]) || 0;
   return out;
 }
 
@@ -128,7 +133,8 @@ export function watchStamps(id: string, onStamps: (s: Stamps) => void): () => vo
     if (!c || stop) return;
     const feed = c.subscriptions.onStamp({ id }) as unknown as StampFeed;
     sub = feed.subscribe({
-      next: (d) => { if (d?.id === id) onStamps(readStamps(d.stamps)); },
+      // a mutation that did not select stamps delivers null: skip it
+      next: (d) => { if (d?.id === id && d.stamps != null) onStamps(readStamps(d.stamps)); },
       error: () => undefined,
     });
   };

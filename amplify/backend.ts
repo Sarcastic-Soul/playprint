@@ -16,7 +16,9 @@ const backend = defineBackend({ data, submitRun, designRoom, sharePage, runStats
 // circular dependencies between stacks.
 const runTable = backend.data.resources.tables['Run'];
 const statsTable = backend.data.resources.tables['Stats'];
-const dataStack = Stack.of(runTable);
+// (Stack.of(runTable) would be the table's own nested stack; the functions'
+// stack is the data stack itself.)
+const dataStack = Stack.of(backend.submitRun.resources.lambda);
 const APP_ORIGIN = 'https://main.dcm7xr6mh0a1c.amplifyapp.com';
 
 // ---- submitRun: verifies and writes runs, hands out preview upload slots

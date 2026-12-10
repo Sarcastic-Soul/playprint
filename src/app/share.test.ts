@@ -14,3 +14,14 @@ describe('share links', () => {
     expect(fitText(ctx, 'a very long caption indeed', 100)).toBe('a very lo…');
   });
 });
+
+describe('stamp counts', () => {
+  it('reads AWSJSON encoded once, twice, or as an object', async () => {
+    const { readStamps } = await import('../lib/backend');
+    const obj = { wave: 1, heart: 2, cozy: 0, wow: 0, sun: 3 };
+    expect(readStamps(obj)).toEqual(obj);
+    expect(readStamps(JSON.stringify(obj))).toEqual(obj);
+    expect(readStamps(JSON.stringify(JSON.stringify(obj)))).toEqual(obj);
+    expect(readStamps('not json').wave).toBe(0);
+  });
+});

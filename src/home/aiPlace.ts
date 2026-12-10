@@ -37,16 +37,15 @@ export function housePatch(s: Suggestion): Partial<HomeDesign['house']> | null {
 }
 
 /**
- * Replace the inside or outside things with the suggested ones. Big things are
- * placed first so they get their spot. Returns the new design and what could
+ * Replace the inside or outside things with the suggested ones, in the order
+ * given (the model is asked to list the things the person named first). Returns the new design and what could
  * not fit.
  */
 export function applySuggestion(land: Land, design: HomeDesign, where: Where, s: Suggestion): { design: HomeDesign; placed: number; skipped: string[] } {
   const next: HomeDesign = { ...design, [where]: [] as PlacedItem[] };
   const wanted = (s.items ?? [])
     .map((it) => ({ it, m: itemById(it.id) }))
-    .filter((x) => x.m && x.m.kind === (where === 'inside' ? 'furniture' : 'prop'))
-    .sort((a, b) => b.m!.cw * b.m!.cd - a.m!.cw * a.m!.cd);
+    .filter((x) => x.m && x.m.kind === (where === 'inside' ? 'furniture' : 'prop'));
   const skipped: string[] = [];
   for (const { it, m } of wanted) {
     if (next[where].length >= LIMITS[where]) break;
