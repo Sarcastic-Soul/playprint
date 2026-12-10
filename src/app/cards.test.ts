@@ -23,7 +23,7 @@ describe('example run', () => {
     expect(split.play).toContain('5 of 10');
     expect(split.play).toContain('2 to 3 coins');
     expect(lock.play).toContain('24 seconds');
-    expect(lock.note).toMatch(/could not be opened/);
+    expect(lock.note).toMatch(/built never to open/);
   });
 
   it('Say vs Play reads naturally', () => {

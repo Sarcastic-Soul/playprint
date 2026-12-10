@@ -12,6 +12,8 @@ import type { HomeDesign } from '../home/types';
 import type { Stamp, Stamps } from '../lib/backend';
 import { cardsFor } from './cards';
 import { GameCard } from './GameCard';
+import { RevealPanel } from './Reveal';
+import { revealLines } from './reveal';
 
 const ALL_BUILT = { shape: true, texture: true, color: true, motion: true };
 const FILL = { width: '100%', height: '100%' };
@@ -51,11 +53,36 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
 }) {
   const result = useMemo(() => scoreRun(run), [run]);
   const cards = useMemo(() => cardsFor(result.scores), [result]);
+  // The keepsake reveal: on your own result (once per run) and on example and
+  // sample homes. Visitors to a shared home get it after their guesses.
+  const who = mode.kind === 'own' ? 'you' : 'they';
+  const lines = useMemo(() => revealLines(result.sayVsPlay, who), [result, who]);
+  const revealKey = `pp-reveal-${run.seed}`;
+  const [revealStep, setRevealStep] = useState<number | null>(() => {
+    if (!home || !lines.length || mode.kind === 'shared') return null;
+    try { if (mode.kind === 'own' && sessionStorage.getItem(revealKey)) return null; } catch { /* ignore */ }
+    return -1;
+  });
+  const endReveal = () => {
+    setRevealStep(null);
+    try { if (mode.kind === 'own') sessionStorage.setItem(revealKey, '1'); } catch { /* ignore */ }
+  };
+  const nextReveal = () => (revealStep !== null && revealStep >= lines.length ? endReveal() : setRevealStep((s) => (s ?? -1) + 1));
+  // keepsakes shown in the yard: none at the intro, then one more each step
+  const revealUpTo = revealStep === null || revealStep >= lines.length ? undefined : revealStep < 0 ? 0 : lines[revealStep].game + 1;
+  /** End the reveal and wait for the full yard to be drawn (before taking a picture). */
+  const settle = async () => {
+    if (revealStep === null) return;
+    endReveal();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 120))));
+  };
   const readOnly = mode.kind === 'shared';
   // example and sample pages show the caption and cards as a visitor sees them
   const display = mode.kind !== 'own';
   const [caption, setCaption] = useState(mode.kind === 'shared' ? mode.caption : initialCaption);
   const [shown, setShown] = useState<boolean[]>(mode.kind === 'shared' ? mode.shown : [true, true, true, true]);
+  // only the games the owner chose to show (the same rule for tags, summary and reveal)
+  const summary = lines.filter((l) => shown[l.game]);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const saved = useRef<{ key: string; id: string } | null>(null);
@@ -88,6 +115,7 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
     setLiveId(res.id);
     // the preview picture goes up before the link is handed out, so the
     // first chat app to fetch it already sees this home
+    await settle();
     const shot = home ? homeRef.current?.toPNG() : null;
     if (res.upload && shot && home) {
       const { previewCard } = await import('../lib/preview');
@@ -131,7 +159,8 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
     }
   };
 
-  const download = () => {
+  const download = async () => {
+    await settle();
     const png = home ? homeRef.current?.toPNG() : worldRef.current?.querySelector('canvas')?.toDataURL('image/png');
     if (!png) return setStatus('Could not capture the image.');
     const a = document.createElement('a');
@@ -236,8 +265,11 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
 
       <div className="result-world" ref={worldRef}>
         {home ? (
-          <HomeView ref={homeRef} params={result.portrait} seed={run.seed} design={home} itemLabel={(id) => keepsakeLabel(id, result.sayVsPlay)} ariaLabel={`${caption ? `${caption}. ` : ''}A home built on land picked by play. In the yard are keepsakes from each game.`} />
+          <HomeView ref={homeRef} params={result.portrait} seed={run.seed} design={home} reveal={revealUpTo} itemLabel={(id) => keepsakeLabel(id, result.sayVsPlay.map((g, i) => (shown[i] ? g : null)))} ariaLabel={`${caption ? `${caption}. ` : ''}A home built on land picked by play. In the yard are keepsakes from each game.`} />
         ) : <PocketWorld params={result.portrait} built={ALL_BUILT} size="full" style={FILL} labels interactive ariaLabel={`Pocket world. ${cards.map((c) => `${c.game} built ${c.part}: ${c.band ?? 'no result'}`).join('. ')}.`} />}
+        {home && revealStep !== null && (
+          <RevealPanel key={revealStep} lines={lines} step={revealStep} who={who} onNext={nextReveal} onSkip={endReveal} />
+        )}
       </div>
 
       {shownStamps && (
@@ -324,11 +356,25 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
         <p className="small soft" role="status" aria-live="polite">{status}</p>
       </div>
 
-      <section className="cards" aria-label="How this world was built">
-        {cards.map((c, i) => shown[i] && (
-          <GameCard key={c.game} card={c} gap={result.sayVsPlay[i]} index={i} run={run} />
-        ))}
-      </section>
+      {home && summary.length > 0 && (
+        <section className="said-played" aria-labelledby="sp-h">
+          <h2 id="sp-h" className="tag">{who === 'you' ? 'What you said, what you played' : 'What they said, what they played'}</h2>
+          <ul>
+            {summary.map((l) => (
+              <li key={l.game} className={l.match ? '' : 'gap'}><span className="mono small">{l.title}</span> {l.line}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <details className="cards-fold" open={!home}>
+        <summary className="btn alt small">{home ? 'Full cards and the research' : 'The cards'}</summary>
+        <section className="cards" aria-label="How this world was built">
+          {cards.map((c, i) => shown[i] && (
+            <GameCard key={c.game} card={c} gap={result.sayVsPlay[i]} index={i} run={run} />
+          ))}
+        </section>
+      </details>
 
       <footer className="result-foot">
         {mode.kind === 'own' && (

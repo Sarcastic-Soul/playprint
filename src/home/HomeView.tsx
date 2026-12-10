@@ -19,6 +19,11 @@ export interface HomeViewHandle {
 
 export type HomeViewMode = 'home' | 'land' | 'inside';
 
+const GAMES = ['pump', 'bomb', 'split', 'lock'];
+const REVEAL_ZOOM = 1.3;
+/** Game index (0 to 3) of a keepsake id like ks-pump-2. */
+const gameOf = (id: string) => GAMES.indexOf(id.split('-')[1]);
+
 export const HomeView = forwardRef<HomeViewHandle, {
   params: PortraitParams;
   seed: string;
@@ -32,11 +37,40 @@ export const HomeView = forwardRef<HomeViewHandle, {
   itemLabel?: (id: string) => string | undefined;
   /** Show the Home / Island / Inside buttons (off for a hero picture). */
   controls?: boolean;
-}>(function HomeView({ params, seed, design, ariaLabel, start = 'home', compact = false, itemLabel, controls = true }, ref) {
+  /**
+   * The keepsake reveal: show only the keepsakes of games before this index
+   * (0 to 4) and lift the newest one. Undefined shows everything as usual.
+   */
+  reveal?: number;
+}>(function HomeView({ params, seed, design: full, ariaLabel, start = 'home', compact = false, itemLabel, controls = true, reveal }, ref) {
   const stage = useRef<HomeStage | null>(null);
   const [mode, setMode] = useState<HomeViewMode>(start);
+  const revealing = reveal !== undefined;
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const design = useMemo(
+    () => (revealing ? { ...full, outside: full.outside.filter((p) => !isKeepsake(p.id) || gameOf(p.id) < reveal) } : full),
+    [full, revealing, reveal],
+  );
   const made = useMemo(() => generateLand(params, design.biome, seed), [params, design.biome, seed]);
   const scene = useMemo(() => toScene(makeCtx(made.land, design)), [made, design]);
+  // during the reveal: face the yard and lift the keepsake that just arrived
+  // and come in a little closer while it runs
+  useEffect(() => {
+    if (!revealing) return;
+    stage.current?.zoomBy(REVEAL_ZOOM);
+    return () => stage.current?.zoomBy(1 / REVEAL_ZOOM);
+  }, [revealing]);
+  useEffect(() => {
+    if (!revealing) {
+      stage.current?.select(null);
+      return;
+    }
+    if (mode !== 'home') setMode('home');
+    stage.current?.faceFront();
+    const i = design.outside.findIndex((p) => isKeepsake(p.id) && gameOf(p.id) === reveal - 1);
+    stage.current?.select(i >= 0 ? `outside:${i}` : null);
+    setFocusKey(i >= 0 ? `outside:${i}` : null);
+  }, [revealing, reveal, scene]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useImperativeHandle(ref, () => ({ toPNG: () => stage.current?.toPNG() ?? null }), []);
 
@@ -53,7 +87,8 @@ export const HomeView = forwardRef<HomeViewHandle, {
     let raf = 0;
     let last = '';
     const tick = () => {
-      const raw = mode === 'inside' ? stage.current?.itemLabels('inside:') : stage.current?.itemLabels('outside:').filter((t) => isKeepsake(idAt(t.key)));
+      // during the reveal only the newest keepsake gets a tag
+      const raw = mode === 'inside' ? stage.current?.itemLabels('inside:') : stage.current?.itemLabels('outside:').filter((t) => (revealing ? t.key === focusKey : isKeepsake(idAt(t.key))));
       const next = (raw ?? []).map((t) => ({ ...t, x: Math.round(t.x), y: Math.round(t.y) }));
       const sig = JSON.stringify(next);
       if (sig !== last) {
@@ -67,7 +102,7 @@ export const HomeView = forwardRef<HomeViewHandle, {
       cancelAnimationFrame(raf);
       setTags([]);
     };
-  }, [mode, scene, yardTags]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mode, scene, yardTags, revealing, focusKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const tagName = (key: string) => itemLabel?.(idAt(key)) ?? itemById(idAt(key))?.name ?? '';
   // Nudge tags up so none overlap (rough box from the name length).
   const placed = useMemo(() => {
@@ -114,11 +149,11 @@ export const HomeView = forwardRef<HomeViewHandle, {
       {(mode === 'inside' || yardTags) && (
         <ul className="item-tags" aria-label={mode === 'inside' ? 'In this room' : 'Keepsakes from the play'}>
           {placed.map((t) => (
-            <li key={t.key} className={`item-tag ${isKeepsake(idAt(t.key)) ? 'keep' : ''}`} style={{ left: t.x, top: t.y }}>{tagName(t.key)}</li>
+            <li key={t.key} className={`item-tag ${isKeepsake(idAt(t.key)) ? 'keep' : ''} ${revealing ? 'focus' : ''}`} style={{ left: t.x, top: t.y }}>{revealing ? '' : tagName(t.key)}</li>
           ))}
         </ul>
       )}
-      {controls && <div className="view-mode" role="group" aria-label="View">
+      {controls && !revealing && <div className="view-mode" role="group" aria-label="View">
         {MODES.map(({ id, label, Icon }) => (
           <button key={id} className={`btn small ${mode === id ? '' : 'alt'}`} aria-pressed={mode === id} onClick={() => show(id)}>
             <Icon weight="bold" size={18} aria-hidden /> {label}

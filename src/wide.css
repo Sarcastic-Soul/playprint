@@ -83,6 +83,9 @@
   .app.result .caption, .app.result .caption-read, .app.result .pick { margin-left: 24px; margin-right: 24px; }
   .app.result .actions { margin: 16px 20px 0; }
   .app.result .cards .card { margin: 16px 20px; }
+  .app.result .said-played { margin: 18px 24px 0; }
+  .app.result .cards-fold { margin: 14px 24px 0; }
+  .app.result .cards-fold .card { margin: 16px 0; }
   .app.result .result-foot { padding: 8px 24px 32px; }
 
   /* Shared-link loading and not-found screens. */

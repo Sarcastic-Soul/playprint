@@ -86,8 +86,7 @@ export function splitPotCard(s: SplitPotScore): Card {
 }
 
 export const LOCK_DEBRIEF =
-  'This lock could not be opened. Nobody could open it, and it was built that way. ' +
-  'People often keep the impression a task gave them even after learning it was rigged, so to be clear: your time says nothing about your skill. ' +
+  'The lock was built never to open, so your time says nothing about your skill. ' +
   'Quitting an impossible task early is often the smart move.';
 
 export function stuckLockCard(s: StuckLockScore): Card {

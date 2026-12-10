@@ -91,3 +91,10 @@
 .keeps { display: grid; gap: 6px; padding: 10px; margin-bottom: 12px; border: var(--bw) solid var(--ink); background: var(--paper-2); }
 .keeps .tag { display: inline-flex; align-items: center; gap: 6px; width: fit-content; background: var(--accent); color: var(--ink); }
 .keeps .cat-item.placed { background: var(--paper-3); }
+/* the keepsake reveal points at the newest keepsake with a bobbing marker */
+.item-tag.focus {
+  width: 30px; height: 30px; padding: 0; border-width: 4px; background: var(--accent); box-shadow: 3px 3px 0 var(--ink);
+  transform: translate(-50%, calc(-100% - 18px)) rotate(45deg); animation: focus-bob 700ms ease-in-out infinite alternate;
+}
+@keyframes focus-bob { to { transform: translate(-50%, calc(-100% - 30px)) rotate(45deg); } }
+@media (prefers-reduced-motion: reduce) { .item-tag.focus { animation: none; } }

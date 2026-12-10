@@ -1,7 +1,7 @@
 // The whole ~90 s flow: home -> notice + Say sliders -> 4 games, each
 // followed by a card where the world grows -> finish and share.
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Eye, Play, ChartBar, Shuffle, SquaresFour } from '@phosphor-icons/react';
+import { ArrowRight, Eye, LockKey, Play, ChartBar, Shuffle, SquaresFour } from '@phosphor-icons/react';
 import {
   ENGINE_VERSION, SAY_PROMPTS, portraitParams, sayVsPlayPartial, scoreBombSquad, scorePumpIt, scoreRun, scoreSplitPot, scoreStuckLock,
   type RunLog, type SayRatings, type Scores, type Trait,
@@ -32,6 +32,7 @@ type Step =
   | { kind: 'say' }
   | { kind: 'game'; i: number }
   | { kind: 'card'; i: number }
+  | { kind: 'twist' }
   | { kind: 'land' }
   | { kind: 'build' }
   | { kind: 'result' }
@@ -178,7 +179,30 @@ export function Flow() {
         {step.i === 0 && <PumpIt key={seed + 0} seed={seed} onDone={(log) => { setRun((r) => ({ ...r, pumpIt: log })); next(); }} />}
         {step.i === 1 && <BombSquad key={seed + 1} seed={seed} onDone={(log) => { setRun((r) => ({ ...r, bombSquad: log })); next(); }} />}
         {step.i === 2 && <SplitPot key={seed + 2} seed={seed} onDone={(log) => { setRun((r) => ({ ...r, splitPot: log })); next(); }} />}
-        {step.i === 3 && <StuckLock key={seed + 3} seed={seed} onDone={(log) => { setRun((r) => ({ ...r, stuckLock: log })); next(); }} />}
+        {step.i === 3 && <StuckLock key={seed + 3} seed={seed} onDone={(log) => { setRun((r) => ({ ...r, stuckLock: log })); go({ kind: 'twist' }); }} />}
+      </main>
+    );
+  }
+
+  // The Stuck Lock's twist gets its own moment before the card: the lock was
+  // built never to open. Told plainly, because the game misled on purpose.
+  if (step.kind === 'twist') {
+    const tries = run.stuckLock?.filter((e) => e.kind === 'try').length ?? 0;
+    const lock = scores.stuckLock;
+    const secs = lock?.valid && lock.seconds !== null ? Math.round(lock.seconds ?? 0) : null;
+    return (
+      <main className="app twist-screen">
+        <div className="twist panel">
+          <LockKey weight="duotone" size={72} aria-hidden />
+          <span className="tag">The twist</span>
+          <h1 className="display">That lock was never going to open.</h1>
+          <p>Nobody could open it. It was built that way. The game was never about whether you could, only about how long you would keep trying.</p>
+          {tries > 0 && <p className="twist-stat display">{tries} {tries === 1 ? 'try' : 'tries'}{secs !== null ? `, ${secs} seconds` : ''}.</p>}
+          <p className="small soft">Your time says nothing about your skill. Letting go of an impossible task early is often the smart move.</p>
+          <button className="btn" autoFocus onClick={() => go({ kind: 'card', i: 3 })}>
+            What that says about you <ArrowRight weight="bold" size={24} aria-hidden />
+          </button>
+        </div>
       </main>
     );
   }
