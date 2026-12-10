@@ -51,7 +51,8 @@ flowchart LR
   L1 --> R[("DynamoDB: Run")]
   L1 -. "presigned POST" .-> B
   B -- "preview PNG" --> S3[("S3: share previews")]
-  A -- "stampRun (JS resolver)" --> R
+  S3 -- "S3 event" --> L5["Lambda: check-preview"] --> RK["Amazon Rekognition<br/>moderation"]
+  A -- "stampRun, guessRun<br/>(JS pipeline resolvers)" --> R
   A -. "onStamp subscription" .-> B
   A -- designRoom --> L2["Lambda: design-room"] --> BR["Amazon Bedrock<br/>Nova Lite"]
   R -- "DynamoDB stream" --> L3["Lambda: run-stats"] --> ST[("DynamoDB: Stats + town")]
@@ -66,8 +67,9 @@ flowchart LR
 | **AWS AppSync** | One GraphQL API with a public key. The key can read a single home by id but cannot list, edit or delete. |
 | **AWS Lambda: delete-run** | The owner deletes their home: it checks the owner key against the stored hash, then removes the run, its S3 picture, and its town and group entries. |
 | **AWS Lambda: submit-run** | The only code path that writes homes. It **re-runs the same TypeScript scoring engine** ([`src/engine`](src/engine)) on the play log, so a result must come from a possible play of these games, and it can't be edited after the fact. (It can't prove the person played honestly; nothing without accounts can.) It also checks the home: the land must be one the play offered, every item must fit where the builder allows, and every keepsake must match the verified play. |
-| **AppSync JS resolver + subscription** | `stampRun` adds a stamp with an atomic DynamoDB counter (no Lambda). `onStamp` pushes new stamps live to anyone viewing that home. |
+| **AppSync JS pipeline resolvers + subscription** | `stampRun` and `guessRun` run without a Lambda, as three steps: a daily cap for the whole site, a daily cap for each home (100 each), then an atomic DynamoDB counter. `onStamp` pushes new stamps live to anyone viewing that home. |
 | **Amazon S3** | Stores each home's 1200×630 link preview, drawn in the browser and uploaded through a 5-minute, size-capped presigned POST. |
+| **S3 event + Lambda: check-preview + Amazon Rekognition** | The browser draws the preview, so the server can't trust it. Every upload is checked as it lands: it must be a real 1200×630 PNG, and Rekognition `DetectModerationLabels` must find nothing unsafe. Anything else is deleted, and the link falls back to the default picture. |
 | **Lambda Function URL: share-page** | Serves `/h/<id>` with that home's title and picture in the Open Graph tags, because chat apps don't run JavaScript. It then sends people on to the app. |
 | **Amazon Bedrock (Nova Lite)** | "Describe it" in the builder. A forced tool call whose JSON schema only allows catalog ids, our zones and palette colors. The server filters the answer again, and the browser places items with the builder's own rules. |
 | **DynamoDB Streams + Lambda: run-stats** | Keeps anonymous totals (homes per land, stamps, guesses, AI designs), the town list and each group's list. Shown at [`?stats`](https://main.dcm7xr6mh0a1c.amplifyapp.com/?stats). No cookies, no tracking. |
@@ -84,18 +86,19 @@ The engine, land generator and placement rules are plain TypeScript shared by th
   - Bedrock Nova Lite: about $0.0002 per design.
 - **Guards:**
   - Input size caps on every write.
-  - A 200-character limit on AI prompts and a cap of 300 AI designs per day for the whole app.
-  - Per-visitor daily limits (20 AI designs, 40 saved homes). Visitors are counted by a salted hash of their IP that DynamoDB deletes after two days; the IP itself is never stored.
-  - Kill switches: `SUBMIT_ENABLED` and `AI_ENABLED` on the Lambdas.
-  - An account budget alarm.
-- **Ruled out:** No EC2, no WAF, no always-on servers.
+  - Daily caps for the whole site: 1,000 saved homes, 300 AI designs, 3,000 stamps and 3,000 guesses. Each home also takes at most 100 stamps and 100 guesses a day.
+  - Per-visitor daily limits (20 AI designs, 40 saved homes). Visitors are counted by a salted hash of their IP that DynamoDB deletes after two days; the IP itself is never stored. The IP is read as AppSync's CloudFront edge passes it on (`<client-added>, <caller>, <edge>`), so adding a fake `X-Forwarded-For` doesn't skip the limit. This was tested against the live API.
+  - The account allows at most 10 Lambda copies running at once, a hard ceiling on Lambda spend.
+  - Kill switches: `SUBMIT_ENABLED`, `AI_ENABLED` and `CHECK_ENABLED` on the Lambdas.
+  - AWS Budgets alerts on the account (set up outside this repo).
+- **Ruled out:** No EC2, no always-on servers. No WAF either: it costs about $6 a month with no traffic, more than the app has cost so far. The daily caps above bound the cost instead. The one remaining gap is that refused requests are still AppSync requests (about $4 per million), so a determined script could cost a few dollars before anyone noticed.
 
 ## Honest limits
 
 - Each game is a 90-second snapshot of one day. It's a mirror for reflection, not a measurement of who you are.
 - No accounts, so **Delete my home** works from the browser that shared it: that browser holds a secret owner key, and the server keeps only its hash. On another device you can't delete it yourself.
-- Group pages are open to anyone with the group link, like a shared doc link. Group codes get the same word filter as captions.
-- Captions on town-listed homes get a short word filter, not real moderation. Listing is opt-in, and visitors can only leave fixed stamps, never free text.
+- Group pages are open to anyone with the group link, like a shared doc link.
+- Captions and group codes get a short word filter, not real moderation (preview pictures do get Rekognition). Listing is opt-in, and visitors can only leave fixed stamps, never free text.
 - AI suggestions use rough zones ("back-left"), so sometimes an item doesn't fit; the builder says which.
 - The 3D views need WebGL. Without JavaScript the page shows a text summary.
 - Tested in desktop Chrome and at phone widths, not on a wide range of real devices.
@@ -134,7 +137,7 @@ Needs Node 22+ and AWS credentials for the sandbox. Dev previews: `?dev=builder&
 AMPLIFY_APP_ID=<app id> AWS_PROFILE_NAME=<aws profile> scripts/deploy.sh all   # backend + hosting, no Git connection needed
 ```
 
-The script runs `ampx pipeline-deploy` for the backend, then uploads the built site as a zip with `create-deployment`. `amplify.yml` is ready if the app is later connected to this repo for automatic builds.
+The script runs `ampx pipeline-deploy` for the backend, setting the app address from the app id and branch. It then writes the hosting rewrite that sends `/h/<id>` to the share-page Lambda, using the Function URL from `amplify_outputs.json`, and uploads the built site as a zip with `create-deployment`. A fork deploys with no hand edits. `amplify.yml` is ready if the app is later connected to this repo for automatic builds.
 
 ## License
 

@@ -10,7 +10,8 @@ vi.mock('@aws-sdk/client-bedrock-runtime', () => ({
 vi.mock('@aws-sdk/lib-dynamodb', () => ({
   DynamoDBDocumentClient: { from: () => ({ send: async (cmd: { input: Record<string, unknown> }) => {
     ddbCalls.push(cmd);
-    if (capHit && cmd.input.ConditionExpression) throw Object.assign(new Error('cap'), { name: 'ConditionalCheckFailedException' });
+    // the site-wide cap item only (the per-visitor counter is a separate item)
+    if (capHit && /^ai-/.test((cmd.input.Key as { id: string }).id)) throw Object.assign(new Error('cap'), { name: 'ConditionalCheckFailedException' });
     return {};
   } }) },
   UpdateCommand: class { constructor(public input: unknown) {} },
@@ -59,7 +60,8 @@ describe('design-room', () => {
     bedrockOut.input = { items: [{ id: 'sofa', zone: 'back' }, { id: 'evil', zone: 'back' }] };
     const out = await handler({ arguments: { prompt: 'a cozy reading corner', biome: 'meadow', where: 'inside' } });
     expect(out).toEqual({ design: { items: [{ id: 'sofa', zone: 'back' }] }, error: null });
-    expect(ddbCalls.map((c) => (c.input.Key as { id: string }).id)).toEqual([expect.stringMatching(/^ai-\d{4}-\d\d-\d\d$/), 'global']);
+    // no IP in a test event: counted on the shared 'unknown' visitor, then the site-wide cap
+    expect(ddbCalls.map((c) => (c.input.Key as { id: string }).id)).toEqual([expect.stringMatching(/^ip-ai-/), expect.stringMatching(/^ai-\d{4}-\d\d-\d\d$/), 'global']);
   });
 
   it('refuses bad input, the kill switch and the daily cap without calling the model', async () => {

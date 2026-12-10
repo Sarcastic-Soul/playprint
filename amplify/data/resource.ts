@@ -105,7 +105,12 @@ const schema = a.schema({
     .mutation()
     .arguments({ id: a.id().required(), stamp: a.string().required() })
     .returns(a.ref('StampResult'))
-    .handler(a.handler.custom({ dataSource: a.ref('Run'), entry: './stampRun.js' }))
+    // a pipeline: site-wide daily cap, per-home daily cap, then the write
+    .handler([
+      a.handler.custom({ dataSource: a.ref('Stats'), entry: './capDay.js' }),
+      a.handler.custom({ dataSource: a.ref('Stats'), entry: './capHome.js' }),
+      a.handler.custom({ dataSource: a.ref('Run'), entry: './stampRun.js' }),
+    ])
     .authorization((allow) => [allow.publicApiKey()]),
 
   // A visitor guessed how the owner played (before seeing the keepsakes).
@@ -114,7 +119,12 @@ const schema = a.schema({
     .mutation()
     .arguments({ id: a.id().required(), right: a.integer().required(), asked: a.integer().required() })
     .returns(a.ref('StampResult'))
-    .handler(a.handler.custom({ dataSource: a.ref('Run'), entry: './guessRun.js' }))
+    // a pipeline: site-wide daily cap, per-home daily cap, then the write
+    .handler([
+      a.handler.custom({ dataSource: a.ref('Stats'), entry: './capDay.js' }),
+      a.handler.custom({ dataSource: a.ref('Stats'), entry: './capHome.js' }),
+      a.handler.custom({ dataSource: a.ref('Run'), entry: './guessRun.js' }),
+    ])
     .authorization((allow) => [allow.publicApiKey()]),
 
   // Live stamps and guesses: anyone looking at a home sees them arrive, filtered to that home.

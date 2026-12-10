@@ -35,7 +35,7 @@ export const TOWN_MAX = 5000;
 /** What a batch of stream records adds to the totals. */
 export function tally(records: StreamRecord[]): Record<string, number> {
   const t: Record<string, number> = {};
-  const add = (k: string, n = 1) => { if (n > 0) t[k] = (t[k] ?? 0) + n; };
+  const add = (k: string, n = 1) => { if (n !== 0) t[k] = (t[k] ?? 0) + n; };
   for (const r of records) {
     const now = r.dynamodb?.NewImage ? unmarshall(r.dynamodb.NewImage) : null;
     const old = r.dynamodb?.OldImage ? unmarshall(r.dynamodb.OldImage) : null;
@@ -47,8 +47,18 @@ export function tally(records: StreamRecord[]): Record<string, number> {
         if ((BIOME_IDS as string[]).includes(biome)) add(biome);
       }
     } else if (r.eventName === 'MODIFY' && now && old) {
-      add('stamps', sum(now.stamps) - sum(old.stamps));
-      add('guesses', guessers(now.stamps) - guessers(old.stamps));
+      add('stamps', Math.max(0, sum(now.stamps) - sum(old.stamps)));
+      add('guesses', Math.max(0, guessers(now.stamps) - guessers(old.stamps)));
+    } else if (r.eventName === 'REMOVE' && old) {
+      // a deleted home comes off the totals
+      add('runs', -1);
+      const biome = old.home?.biome;
+      if (typeof biome === 'string') {
+        add('homes', -1);
+        if ((BIOME_IDS as string[]).includes(biome)) add(biome, -1);
+      }
+      add('stamps', -sum(old.stamps));
+      add('guesses', -guessers(old.stamps));
     }
   }
   return t;
@@ -67,18 +77,24 @@ export function newGroupIds(records: StreamRecord[]): Map<string, string[]> {
   return out;
 }
 
-/** Append ids to a list kept on a Stats item (the town, or a group), up to a cap. */
+/**
+ * Append ids to a list kept on a Stats item (the town, or a group), up to a
+ * cap. One id per update, skipped if it's already there, so a retried stream
+ * batch can't add a home twice.
+ */
 async function appendTo(listId: string, ids: string[], max: number): Promise<void> {
-  await ddb.send(new UpdateCommand({
-    TableName: process.env.STATS_TABLE_NAME,
-    Key: { id: listId },
-    UpdateExpression: 'SET town = list_append(if_not_exists(town, :none), :ids), createdAt = if_not_exists(createdAt, :now), updatedAt = :now, #t = :t',
-    ConditionExpression: 'attribute_not_exists(town) OR size(town) < :max',
-    ExpressionAttributeNames: { '#t': '__typename' },
-    ExpressionAttributeValues: { ':none': [], ':ids': ids, ':now': new Date().toISOString(), ':t': 'Stats', ':max': max },
-  })).catch((e: { name?: string }) => {
-    if (e.name !== 'ConditionalCheckFailedException') throw e; // full: stop adding
-  });
+  for (const id of ids) {
+    await ddb.send(new UpdateCommand({
+      TableName: process.env.STATS_TABLE_NAME,
+      Key: { id: listId },
+      UpdateExpression: 'SET town = list_append(if_not_exists(town, :none), :ids), createdAt = if_not_exists(createdAt, :now), updatedAt = :now, #t = :t',
+      ConditionExpression: 'attribute_not_exists(town) OR (size(town) < :max AND NOT contains(town, :id))',
+      ExpressionAttributeNames: { '#t': '__typename' },
+      ExpressionAttributeValues: { ':none': [], ':ids': [id], ':id': id, ':now': new Date().toISOString(), ':t': 'Stats', ':max': max },
+    })).catch((e: { name?: string }) => {
+      if (e.name !== 'ConditionalCheckFailedException') throw e; // full, or already listed
+    });
+  }
 }
 
 export async function handler(event: { Records?: StreamRecord[] }): Promise<void> {

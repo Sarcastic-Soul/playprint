@@ -1,4 +1,5 @@
 import { defineFunction } from '@aws-amplify/backend';
+import { APP_URL } from '../../appUrl';
 
 // Link previews: chat apps (WhatsApp, Discord, Slack) do not run JavaScript,
 // so a share link needs server-made <meta> tags to show that person's home.
@@ -11,6 +12,6 @@ export const sharePage = defineFunction({
   timeoutSeconds: 5,
   resourceGroupName: 'data',
   environment: {
-    APP_URL: 'https://main.dcm7xr6mh0a1c.amplifyapp.com/',
+    APP_URL: `${APP_URL}/`,
   },
 });

@@ -1,9 +1,12 @@
 import { randomBytes } from 'node:crypto';
+import { APP_URL } from './appUrl';
 import { defineBackend } from '@aws-amplify/backend';
 import { Duration, Stack, Tags } from 'aws-cdk-lib';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { EventSourceMapping, FunctionUrlAuthType, StartingPosition } from 'aws-cdk-lib/aws-lambda';
-import { BlockPublicAccess, Bucket, HttpMethods } from 'aws-cdk-lib/aws-s3';
+import { BlockPublicAccess, Bucket, EventType, HttpMethods } from 'aws-cdk-lib/aws-s3';
+import { LambdaDestination } from 'aws-cdk-lib/aws-s3-notifications';
+import { checkPreview } from './functions/check-preview/resource';
 import { data } from './data/resource';
 import { deleteRun } from './functions/delete-run/resource';
 import { designRoom } from './functions/design-room/resource';
@@ -11,7 +14,7 @@ import { runStats } from './functions/run-stats/resource';
 import { sharePage } from './functions/share-page/resource';
 import { submitRun } from './functions/submit-run/resource';
 
-const backend = defineBackend({ data, submitRun, designRoom, sharePage, runStats, deleteRun });
+const backend = defineBackend({ data, submitRun, designRoom, sharePage, runStats, deleteRun, checkPreview });
 
 // Every function lives in the data stack (resourceGroupName 'data'), so
 // tables, the bucket and functions can reference each other without
@@ -21,7 +24,7 @@ const statsTable = backend.data.resources.tables['Stats'];
 // (Stack.of(runTable) would be the table's own nested stack; the functions'
 // stack is the data stack itself.)
 const dataStack = Stack.of(backend.submitRun.resources.lambda);
-const APP_ORIGIN = 'https://main.dcm7xr6mh0a1c.amplifyapp.com';
+const APP_ORIGIN = APP_URL;
 
 // ---- submitRun: verifies and writes runs, hands out preview upload slots
 runTable.grantWriteData(backend.submitRun.resources.lambda);
@@ -52,6 +55,15 @@ const shareBucket = new Bucket(dataStack, 'SharePreviews', {
 });
 shareBucket.grantPut(backend.submitRun.resources.lambda);
 backend.submitRun.addEnvironment('SHARE_BUCKET', shareBucket.bucketName);
+
+// ---- check-preview: each uploaded picture is checked as it lands (S3
+// event), and deleted if it isn't a 1200 x 630 PNG or Rekognition flags it
+const checker = backend.checkPreview.resources.lambda;
+shareBucket.grantRead(checker, 'og/*');
+shareBucket.grantDelete(checker, 'og/*');
+checker.addToRolePolicy(new PolicyStatement({ actions: ['rekognition:DetectModerationLabels'], resources: ['*'] }));
+backend.checkPreview.addEnvironment('CHECK_ENABLED', 'true');
+shareBucket.addEventNotification(EventType.OBJECT_CREATED, new LambdaDestination(checker), { prefix: 'og/', suffix: '.png' });
 
 // ---- share-page: /h/<id> preview pages, via a public Lambda Function URL
 runTable.grantReadData(backend.sharePage.resources.lambda);

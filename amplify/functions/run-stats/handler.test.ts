@@ -9,6 +9,7 @@ vi.mock('@aws-sdk/lib-dynamodb', () => ({
 const { handler, tally, newTownIds, newGroupIds } = await import('./handler');
 
 const rec = (eventName: 'INSERT' | 'MODIFY', now: object, old?: object) => ({ eventName, dynamodb: { NewImage: marshall(now), ...(old ? { OldImage: marshall(old) } : {}) } });
+const removed = (old: object) => ({ eventName: 'REMOVE' as const, dynamodb: { OldImage: marshall(old) } });
 
 describe('run-stats', () => {
   it('counts runs, homes per land and new stamps', () => {
@@ -61,7 +62,13 @@ describe('run-stats', () => {
     expect(newTownIds(recs)).toEqual(['a']);
     await handler({ Records: recs });
     const town = sent.find((c) => (c.input.Key as { id: string }).id === 'town');
-    expect(town?.input.ExpressionAttributeValues).toMatchObject({ ':ids': ['a'] });
-    expect(town?.input.ConditionExpression).toMatch(/size\(town\) < :max/);
+    expect(town?.input.ExpressionAttributeValues).toMatchObject({ ':ids': ['a'], ':id': 'a' });
+    expect(town?.input.ConditionExpression).toMatch(/size\(town\) < :max AND NOT contains\(town, :id\)/);
+  });
+
+  it('takes a deleted home off the totals', () => {
+    expect(tally([removed({ id: 'a', home: { biome: 'snow' }, stamps: { wave: 2, heart: 1, guessers: 3, guessRight: 5, guessAsked: 12 } })]))
+      .toEqual({ runs: -1, homes: -1, snow: -1, stamps: -3, guesses: -3 });
+    expect(tally([removed({ id: 'b' })])).toEqual({ runs: -1 });
   });
 });

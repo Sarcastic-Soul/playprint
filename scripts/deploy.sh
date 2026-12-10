@@ -20,7 +20,17 @@ if [[ "$WHAT" == backend || "$WHAT" == all ]]; then
   echo "== Backend (AppSync, DynamoDB, Lambda)"
   # pipeline-deploy has no --profile flag, so the profile is scoped to this
   # one process only.
-  CI=1 AWS_PROFILE="$PROFILE" AWS_REGION="$REGION" npx ampx pipeline-deploy --branch "$BRANCH" --app-id "$APP_ID"
+  CI=1 AWS_PROFILE="$PROFILE" AWS_REGION="$REGION" PLAYPRINT_APP_URL="https://$BRANCH.$APP_ID.amplifyapp.com" \
+    npx ampx pipeline-deploy --branch "$BRANCH" --app-id "$APP_ID"
+
+  echo "== Hosting rewrites (/h/<id> share links go to the share-page Lambda)"
+  [[ -f amplify_outputs.json ]] || npx ampx generate outputs --app-id "$APP_ID" --branch "$BRANCH" --profile "$PROFILE"
+  SHARE_URL=$(node -e "process.stdout.write(require('./amplify_outputs.json').custom.sharePageUrl)")
+  node -e "process.stdout.write(JSON.stringify([
+    { source: '/h/<*>', target: process.argv[1] + 'h/<*>', status: '200' },
+    { source: '/<*>', target: '/index.html', status: '404-200' },
+  ]))" "$SHARE_URL" > "$WORK/rules.json"
+  aws_ amplify update-app --app-id "$APP_ID" --custom-rules "file://$WORK/rules.json" --query 'app.customRules[].source' --output text
 fi
 
 if [[ "$WHAT" == frontend || "$WHAT" == all ]]; then

@@ -15,8 +15,11 @@ const ev = (xff?: string) => ({ request: { headers: xff ? { 'x-forwarded-for': x
 describe('per-visitor limit', () => {
   beforeEach(() => { counts.clear(); process.env.STATS_TABLE_NAME = 'Stats'; });
 
-  it('reads the caller from the first X-Forwarded-For address', () => {
-    expect(callerIp(ev('203.0.113.9, 130.176.1.1'))).toBe('203.0.113.9');
+  it('reads the caller as the second X-Forwarded-For entry from the end (client, edge)', () => {
+    expect(callerIp(ev('198.51.100.4, 130.176.1.1'))).toBe('198.51.100.4');
+    // addresses a client adds go in front, so they change nothing
+    expect(callerIp(ev('203.0.113.9, 192.0.2.1, 198.51.100.4, 130.176.1.1'))).toBe('198.51.100.4');
+    expect(callerIp(ev('198.51.100.4'))).toBe('198.51.100.4');
     expect(callerIp(ev())).toBeNull();
     expect(callerIp({})).toBeNull();
   });
@@ -35,7 +38,8 @@ describe('per-visitor limit', () => {
     expect(await withinLimit(ev('198.51.100.1'), 'save', 3)).toBe(true);
   });
 
-  it('fails open without an IP', async () => {
-    for (let i = 0; i < 5; i++) expect(await withinLimit(ev(), 'ai', 1)).toBe(true);
+  it('puts callers with no address on one shared counter, so leaving the header off skips nothing', async () => {
+    expect(await withinLimit(ev(), 'noip', 1)).toBe(true);
+    expect(await withinLimit({}, 'noip', 1)).toBe(false);
   });
 });

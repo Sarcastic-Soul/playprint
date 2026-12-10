@@ -52,9 +52,16 @@ export function pageHtml(o: { app: string; id: string; caption?: string | null; 
 const html = (body: string, status = 200): Res => ({ statusCode: status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' }, body });
 const redirect = (to: string): Res => ({ statusCode: 302, headers: { location: to, 'cache-control': 'public, max-age=300' }, body: '' });
 
+// Link previewers sometimes check with HEAD first: same answer, no body.
 export async function handler(event: UrlEvent): Promise<Res> {
+  const method = event.requestContext?.http?.method ?? 'GET';
+  if (method !== 'GET' && method !== 'HEAD') return { statusCode: 405, headers: { allow: 'GET, HEAD' }, body: '' };
+  const res = await respond(event);
+  return method === 'HEAD' ? { ...res, body: '', isBase64Encoded: false } : res;
+}
+
+async function respond(event: UrlEvent): Promise<Res> {
   const app = process.env.APP_URL ?? '/';
-  if ((event.requestContext?.http?.method ?? 'GET') !== 'GET') return { statusCode: 405, headers: {}, body: '' };
   const m = /^\/h\/([^/.]+)(\.png)?\/?$/.exec(event.rawPath ?? '');
   if (!m || !ID.test(m[1])) return redirect(app);
   const id = m[1];

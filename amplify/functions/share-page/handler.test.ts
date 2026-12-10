@@ -39,6 +39,14 @@ describe('share-page', () => {
     expect((await get('/h/zzzzzzzzzz.png')).headers.location).toBe('https://app.test/og.png');
   });
 
+  it('answers HEAD like GET without a body, and refuses other methods', async () => {
+    const head = await handler({ rawPath: '/h/abcdefghjk', requestContext: { http: { method: 'HEAD' } } });
+    expect(head.statusCode).toBe(200);
+    expect(head.headers['content-type']).toMatch(/text\/html/);
+    expect(head.body).toBe('');
+    expect((await handler({ rawPath: '/h/abcdefghjk', requestContext: { http: { method: 'POST' } } })).statusCode).toBe(405);
+  });
+
   it('sends bad or unknown ids to the app home', async () => {
     for (const p of ['/h/../../etc', '/h/short', '/nope', '/h/zzzzzzzzzz']) expect((await get(p)).headers.location).toBe('https://app.test/');
   });
