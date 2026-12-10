@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { defineBackend } from '@aws-amplify/backend';
 import { Duration, Stack, Tags } from 'aws-cdk-lib';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
@@ -25,6 +26,17 @@ const APP_ORIGIN = 'https://main.dcm7xr6mh0a1c.amplifyapp.com';
 // ---- submitRun: verifies and writes runs, hands out preview upload slots
 runTable.grantWriteData(backend.submitRun.resources.lambda);
 backend.submitRun.addEnvironment('RUN_TABLE_NAME', runTable.tableName);
+
+// ---- per-visitor daily limits (amplify/functions/shared/limit.ts): counters
+// live in Stats under a salted IP hash and expire by TTL after two days.
+backend.data.resources.cfnResources.amplifyDynamoDbTables['Stats'].timeToLiveAttribute = { attributeName: 'ttl', enabled: true };
+// A fresh random salt each deploy (counters just restart), so stored hashes
+// can't be matched to IPs by someone who reads this public repo.
+const limitSalt = randomBytes(18).toString('base64url');
+statsTable.grantWriteData(backend.submitRun.resources.lambda);
+backend.submitRun.addEnvironment('STATS_TABLE_NAME', statsTable.tableName);
+backend.submitRun.addEnvironment('LIMIT_SALT', limitSalt);
+backend.designRoom.addEnvironment('LIMIT_SALT', limitSalt);
 
 // ---- S3: link preview pictures (private; served through share-page)
 const shareBucket = new Bucket(dataStack, 'SharePreviews', {

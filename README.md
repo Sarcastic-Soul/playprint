@@ -61,7 +61,7 @@ flowchart LR
 | **Amplify Hosting + Gen2** | Hosts the app; the whole backend is TypeScript in [`amplify/`](amplify/). A hosting rewrite sends `/h/<id>` to the share-page Lambda. |
 | **AWS AppSync** | One GraphQL API with a public key. The key can read a single home by id but cannot list, edit or delete. |
 | **AWS Lambda: delete-run** | The owner deletes their home: it checks the owner key against the stored hash, then removes the run, its S3 picture and its town entry. |
-| **AWS Lambda: submit-run** | The only code path that writes homes. It **re-runs the same TypeScript scoring engine** ([`src/engine`](src/engine)) on the play log, so a result can't be made up. It also checks the home: the land must be one the play offered, every item must fit where the builder allows, and every keepsake must match the verified play. |
+| **AWS Lambda: submit-run** | The only code path that writes homes. It **re-runs the same TypeScript scoring engine** ([`src/engine`](src/engine)) on the play log, so a result must come from a possible play of these games, and it can't be edited after the fact. (It can't prove the person played honestly; nothing without accounts can.) It also checks the home: the land must be one the play offered, every item must fit where the builder allows, and every keepsake must match the verified play. |
 | **AppSync JS resolver + subscription** | `stampRun` adds a stamp with an atomic DynamoDB counter (no Lambda). `onStamp` pushes new stamps live to anyone viewing that home. |
 | **Amazon S3** | Stores each home's 1200×630 link preview, drawn in the browser and uploaded through a 5-minute, size-capped presigned POST. |
 | **Lambda Function URL: share-page** | Serves `/h/<id>` with that home's title and picture in the Open Graph tags, because chat apps don't run JavaScript. It then sends people on to the app. |
@@ -81,6 +81,7 @@ The engine, land generator and placement rules are plain TypeScript shared by th
 - **Guards:**
   - Input size caps on every write.
   - A 200-character limit on AI prompts and a cap of 300 AI designs per day for the whole app.
+  - Per-visitor daily limits (20 AI designs, 40 saved homes). Visitors are counted by a salted hash of their IP that DynamoDB deletes after two days; the IP itself is never stored.
   - Kill switches: `SUBMIT_ENABLED` and `AI_ENABLED` on the Lambdas.
   - An account budget alarm.
 - **Ruled out:** No EC2, no WAF, no always-on servers.

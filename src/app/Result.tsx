@@ -221,7 +221,7 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
         {mode.kind === 'shared' && (
           <p className="small soft verified">
             <CheckCircle weight="bold" size={16} aria-hidden />
-            {matchesServer ? `Checked by the server: this ${noun} came from a real play.` : 'Re-scored in your browser.'}
+            {matchesServer ? `Checked by the server: the scores match the moves in this ${noun}.` : 'Re-scored in your browser.'}
           </p>
         )}
       </header>

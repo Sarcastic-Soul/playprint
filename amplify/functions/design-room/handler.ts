@@ -1,5 +1,6 @@
 // AppSync resolver for designRoom. Short prompt in, catalog ids out.
 import { BedrockRuntimeClient, ConverseCommand, type Tool } from '@aws-sdk/client-bedrock-runtime';
+import { withinLimit, type WithHeaders } from '../shared/limit';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { BIOME_IDS, BIOMES } from '../../../src/home/biomes';
@@ -155,7 +156,10 @@ async function underCap(): Promise<boolean> {
   return true;
 }
 
-interface Event { arguments: { prompt?: unknown; biome?: unknown; where?: unknown } }
+interface Event extends WithHeaders { arguments: { prompt?: unknown; biome?: unknown; where?: unknown } }
+
+/** AI designs one visitor can ask for per day (the whole app is also capped by DAILY_CAP). */
+export const PER_VISITOR = 20;
 
 export async function handler(event: Event): Promise<{ design: Design | null; error: string | null }> {
   const fail = (error: string) => ({ design: null, error });
@@ -165,6 +169,7 @@ export async function handler(event: Event): Promise<{ design: Design | null; er
   if (prompt.length > MAX_PROMPT) return fail(`Keep it under ${MAX_PROMPT} characters`);
   if (typeof biome !== 'string' || !(BIOME_IDS as string[]).includes(biome)) return fail('Unknown land');
   if (where !== 'inside' && where !== 'outside' && where !== 'house') return fail('Unknown area');
+  if (!(await withinLimit(event, 'ai', PER_VISITOR))) return fail(`That's ${PER_VISITOR} designs today. Place things by hand, or try again tomorrow`);
   if (!(await underCap())) return fail('Design help is busy today. Try again tomorrow');
 
   try {

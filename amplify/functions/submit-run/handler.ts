@@ -5,6 +5,7 @@
 // 3. Stores the log, the server-computed result, caption and card choice.
 // 4. Returns a short-lived S3 upload slot for the home's link preview picture.
 import { createHash, randomBytes } from 'node:crypto';
+import { withinLimit, type WithHeaders } from '../shared/limit';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { S3Client } from '@aws-sdk/client-s3';
@@ -80,10 +81,14 @@ export function parseLog(raw: unknown): RunLog | string {
   return r as RunLog;
 }
 
-export const handler = async (event: { arguments: Args }): Promise<Out> => {
+/** Homes one visitor can save per day. */
+export const SAVES_PER_VISITOR = 40;
+
+export const handler = async (event: { arguments: Args } & WithHeaders): Promise<Out> => {
   if (process.env.SUBMIT_ENABLED !== 'true') return fail('Saving is paused right now');
   const log = parseLog(event.arguments.log);
   if (typeof log === 'string') return fail(log);
+  if (!(await withinLimit(event, 'save', SAVES_PER_VISITOR))) return fail('That is a lot of homes for one day. Try again tomorrow');
 
   let result;
   try {
