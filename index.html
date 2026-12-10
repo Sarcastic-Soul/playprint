@@ -3,12 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Playprint: your play builds a tiny world</title>
-    <meta name="description" content="Rate yourself, play 4 tiny games, and watch your moves build a pocket world. 90 seconds, no sign-up, with the research behind every part." />
+    <title>Playprint: introduce yourself with a home</title>
+    <meta name="description" content="Introduce yourself with a home, not a bio. Play 4 tiny games in 90 seconds; your play picks your island and leaves keepsakes in your yard. Build the house, share the link, friends visit and leave a stamp. No sign-up." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Playprint: your play builds a tiny world" />
-    <meta property="og:description" content="90 seconds of play builds a pocket world, with science behind every brushstroke." />
+    <meta property="og:title" content="Playprint: introduce yourself with a home" />
+    <meta property="og:description" content="90 seconds of play picks your island and leaves keepsakes in your yard. Build the house, share the link, friends visit." />
     <meta property="og:image" content="https://main.dcm7xr6mh0a1c.amplifyapp.com/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -20,7 +20,15 @@
   </head>
   <body>
     <div id="root"></div>
-    <noscript>Playprint needs JavaScript to build your world.</noscript>
+    <noscript>
+      <main style="max-width:680px;margin:32px auto;padding:0 20px;font-family:sans-serif;line-height:1.5;color:#2B1F1C;background:#F7ECD3">
+        <h1>Playprint: introduce yourself with a home</h1>
+        <p>Playprint needs JavaScript and WebGL for its 3D islands. Here is what it does.</p>
+        <p>Rate yourself on four sliders, then play four 90-second games based on classic behavioral science tasks: Pump It (Balloon Analogue Risk Task), Bomb Squad (Go/No-Go), Split the Pot (Ultimatum game) and The Stuck Lock (persistence). Your play picks one of six voxel islands and leaves a keepsake from each game in your yard, tagged with what you said next to how you played. Build and furnish a house, share the link, and friends visit and leave a stamp that appears live.</p>
+        <p>Built on AWS Amplify Gen2, serverless: AWS AppSync (API key, JS resolver, subscription), AWS Lambda that re-scores every play log with the same TypeScript engine before saving, Amazon DynamoDB with Streams, Amazon S3 link previews served by a Lambda Function URL, and Amazon Bedrock (Nova Lite) for "describe your room", limited to catalog items.</p>
+        <p><a href="https://github.com/Sarcastic-Soul/playprint">Source code and README</a> · For fun and reflection, not a diagnosis. No sign-up.</p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,58 +1,131 @@
 # Playprint
 
-Playprint turns 90 seconds of play into a place to live: half a playful personality test, half a build-your-own-home game.
+**Introduce yourself with a home, not a bio.** Rate yourself, play four tiny games (90 seconds), and your play picks your island and leaves a keepsake from each game in your yard. Build the house, send the link, and friends visit to see what your play said about you, and leave a stamp.
 
-You rate yourself on four one-tap sliders, then play four tiny games. Each game is a short version of a classic behavioral science task. Your moves shape a voxel island, and every part of it links back to what you did and the research behind it. Then your play offers you three lands (meadow, beach, desert, jungle, mountain or snow). You pick one, build a house on it, and furnish it inside and out. Share the link and friends can look around your home, peek inside, and leave a stamp.
+[![CI](https://github.com/Sarcastic-Soul/playprint/actions/workflows/ci.yml/badge.svg)](https://github.com/Sarcastic-Soul/playprint/actions/workflows/ci.yml)
 
-| Game | What you do | Based on | Builds |
-|---|---|---|---|
-| Pump It | Pump 5 balloons, cash out before each pops | Balloon Analogue Risk Task | The peaks |
-| Bomb Squad | Tap the fruit, never the bomb | Go/No-Go task | Tidy rows or a scattered meadow |
-| Split the Pot | Split 10 coins with a simulated player | Ultimatum game | The light and the bridge |
-| The Stuck Lock | Try a lock, stop whenever you like | Persistence on unsolvable tasks | The windmill and the weather |
+- **Live app:** https://main.dcm7xr6mh0a1c.amplifyapp.com
+- **Try it in 10 seconds:** [the example home](https://main.dcm7xr6mh0a1c.amplifyapp.com/?example), [the town](https://main.dcm7xr6mh0a1c.amplifyapp.com/?town), [every land, house and keepsake](https://main.dcm7xr6mh0a1c.amplifyapp.com/?gallery)
+- **Category:** Personal Expression (AWS Amplify Your Ideas competition)
 
-The same play also picks which lands you are offered: bold pumping raises mountains, warm offers bring the beach, tidy tapping makes the desert. See [docs/home.md](docs/home.md).
+![Start page: introduce yourself with a home](docs/img/start.png)
 
-Results compare how you *say* you act with how you *play*. Each card shows the moment it came from, a fixed reference point from published research, and its citation. It is for fun and reflection, not a personality test or a diagnosis.
+## Who it is for
 
-**Live:** https://main.dcm7xr6mh0a1c.amplifyapp.com (example result: [?example](https://main.dcm7xr6mh0a1c.amplifyapp.com/?example))
+Anyone joining a new group (a class, a team, a club or a group chat) who is asked to "introduce yourself". Writing a bio is awkward and a selfie says little. A Playprint link is a small place people can walk around: an island your play chose, a house you built, and four keepsakes that show how you actually played next to how you said you would. No account, no personal data.
 
-**Status:** work in progress for the AWS Amplify Your Ideas hackathon.
+## How it works
 
-## Research
+1. **Say.** Rate yourself on four one-tap sliders (how careful, how patient, how fair, how persistent).
+2. **Play.** Four tiny games, each a short version of a classic behavioral science task:
 
-Every claim and scoring rule is documented with citations in [docs/research](docs/research/README.md).
+   | Game | What you do | Based on | Keepsake in your yard |
+   |---|---|---|---|
+   | Pump It | Pump balloons, cash out before they pop | Balloon Analogue Risk Task | 1, 2 or 3 balloons |
+   | Bomb Squad | Tap the fruit, never the bomb | Go/No-Go task | A fruit bowl, with bombs if you tapped them |
+   | Split the Pot | Split 10 coins with a simulated player | Ultimatum game | Coin stacks, kept or given away |
+   | The Stuck Lock | Try a lock, stop whenever you like | Persistence on unsolvable tasks | A padlock with 1, 3 or 6 tried keys |
+
+3. **Pick a land.** Your play offers three of six lands (meadow, beach, desert, jungle, mountain, snow): bold pumping raises mountains, warm offers bring the beach, tidy tapping makes the desert. See [docs/home.md](docs/home.md).
+4. **Build.** Pick a house and colors, then place things outside and furniture inside. Or type what you want ("a cozy reading corner with a cat") and Amazon Bedrock suggests things from the catalog.
+5. **Share.** The link shows a picture of your home in WhatsApp, Discord or Slack. Visitors see each keepsake tagged like *"Pump It: said careful, played bold"*, look inside, and leave a stamp that shows up live on your page. You can also list your home in the town, so people can visit it at random.
+
+![A home with keepsakes in the yard, each tagged with what the play said](docs/img/home-keepsakes.png)
+
+| Keepsakes: one per game, three versions each | "Describe it": Bedrock picks from the catalog | Link preview made for each home |
+|---|---|---|
+| ![Keepsakes](docs/img/keepsakes.png) | ![Builder](docs/img/builder-describe-it.png) | ![Link preview](docs/img/link-preview.png) |
+
+Results compare how you *say* you act with how you *play*. Each result card shows the moment it came from, a fixed reference point from published research, and the citation ([docs/research](docs/research/README.md)). It is for fun and reflection, not a personality test or a diagnosis.
+
+## Architecture (serverless, AWS Amplify Gen2)
+
+```mermaid
+flowchart LR
+  B["Browser<br/>React + three.js"] -- "GraphQL (API key)" --> A["AWS AppSync"]
+  A -- submitRun --> L1["Lambda: submit-run<br/>re-scores the play log"]
+  L1 --> R[("DynamoDB: Run")]
+  L1 -. "presigned POST" .-> B
+  B -- "preview PNG" --> S3[("S3: share previews")]
+  A -- "stampRun (JS resolver)" --> R
+  A -. "onStamp subscription" .-> B
+  A -- designRoom --> L2["Lambda: design-room"] --> BR["Amazon Bedrock<br/>Nova Lite"]
+  R -- "DynamoDB stream" --> L3["Lambda: run-stats"] --> ST[("DynamoDB: Stats + town")]
+  C["Chat apps"] -- "/h/&lt;id&gt;" --> H["Amplify Hosting"] -- rewrite --> L4["Lambda Function URL:<br/>share-page"]
+  L4 --> R
+  L4 --> S3
+```
+
+| Service | Its job here |
+|---|---|
+| **Amplify Hosting + Gen2** | Hosts the app; the whole backend is TypeScript in [`amplify/`](amplify/). A hosting rewrite sends `/h/<id>` to the share-page Lambda. |
+| **AWS AppSync** | One GraphQL API with a public key. The key can read a single home by id but cannot list, edit or delete. |
+| **AWS Lambda: submit-run** | The only code path that writes homes. It **re-runs the same TypeScript scoring engine** ([`src/engine`](src/engine)) on the play log, so a result can't be made up. It also checks the home: the land must be one the play offered, every item must fit where the builder allows, and every keepsake must match the verified play. |
+| **AppSync JS resolver + subscription** | `stampRun` adds a stamp with an atomic DynamoDB counter (no Lambda). `onStamp` pushes new stamps live to anyone viewing that home. |
+| **Amazon S3** | Stores each home's 1200×630 link preview, drawn in the browser and uploaded through a 5-minute, size-capped presigned POST. |
+| **Lambda Function URL: share-page** | Serves `/h/<id>` with that home's title and picture in the Open Graph tags, because chat apps don't run JavaScript. It then sends people on to the app. |
+| **Amazon Bedrock (Nova Lite)** | "Describe it" in the builder. A forced tool call whose JSON schema only allows catalog ids, our zones and palette colors. The server filters the answer again, and the browser places items with the builder's own rules. |
+| **DynamoDB Streams + Lambda: run-stats** | Keeps anonymous totals (homes per land, stamps, AI designs) and the town list. Shown at [`?stats`](https://main.dcm7xr6mh0a1c.amplifyapp.com/?stats). No cookies, no tracking. |
+
+The engine, land generator and placement rules are plain TypeScript shared by the browser and the Lambdas, so what you see is exactly what the server checked.
+
+## Cost
+
+- **What it cost so far:** $0.00 for December 2026 (AWS Cost Explorer, whole account). Everything stays inside free tiers.
+- **What drives the cost at scale:**
+  - AppSync: about $4 per million requests.
+  - Lambda: free tier, 256 MB and 5 s timeouts.
+  - DynamoDB: on-demand.
+  - Bedrock Nova Lite: about $0.0002 per design.
+- **Guards:**
+  - Input size caps on every write.
+  - A 200-character limit on AI prompts and a cap of 300 AI designs per day for the whole app.
+  - Kill switches: `SUBMIT_ENABLED` and `AI_ENABLED` on the Lambdas.
+  - An account budget alarm.
+- **Ruled out:** No EC2, no WAF, no always-on servers.
+
+## Honest limits
+
+- Each game is a 90-second snapshot of one day. It's a mirror for reflection, not a measurement of who you are.
+- No accounts means no "delete my home" button yet. Preview pictures expire after 400 days (S3 lifecycle rule); homes stay until removed by hand.
+- Captions on town-listed homes get a short word filter, not real moderation. Listing is opt-in, and visitors can only leave fixed stamps, never free text.
+- AI suggestions use rough zones ("back-left"), so sometimes an item doesn't fit; the builder says which.
+- The 3D views need WebGL. Without JavaScript the page shows a text summary.
+- Tested in desktop Chrome and at phone widths, not on a wide range of real devices.
+
+## Built with the AWS Amplify agent skill
+
+The backend was built with an AI coding agent using the AWS Amplify skill. It shaped:
+- the Gen2 data schema and its public API key rules;
+- custom mutations, the subscription and the JS resolver;
+- putting functions in the data stack (`resourceGroupName: 'data'`) to avoid stack cycles;
+- the deploy path with `ampx pipeline-deploy`.
 
 ## Run locally
 
 ```sh
-npm install
-npm run dev     # app at http://localhost:5173
-npm test        # engine and scoring tests
+npm ci
+npm run dev        # http://localhost:5173 (works without a backend)
+npm test           # 600+ tests: engine, games, home rules, Lambdas
 npm run build
 ```
 
-## How it is built
+Without `amplify_outputs.json` (it's gitignored), the app runs fully in the browser; sharing, AI design, the town and stats say they are off. To run with your own backend:
 
-- React, TypeScript and Vite.
-- three.js voxel scenes rendered at low resolution, mapped to an 8-color palette with Bayer dithering.
-- `src/engine`: pure TypeScript scoring. Each game is scored from its event log only, so a result can be replayed and checked on the server.
-- `src/home`: the home builder. Land generation per biome, a library of voxel houses, furniture and props, placement rules (`design.ts`, shared with the server), the 3D builder and the home view.
-- Backend: AWS Amplify Gen2, serverless only (`amplify/`).
-  - AppSync GraphQL API with a public API key. No accounts, no personal data.
-  - `submitRun` mutation runs a Lambda that re-scores the event log with the same `src/engine` code and rejects logs that could not come from real play. It also checks the home: the land must be one the play offered, and every item must be placed where the builder allows. Then it stores the run in DynamoDB.
-  - `stampRun` mutation is an AppSync JS resolver that adds one visitor stamp (wave, love it, cozy, wow, sunny) with an atomic DynamoDB counter. No Lambda.
-  - Share links (`?w=<id>`) read one run by id. The public key cannot list, edit or delete runs.
-  - Cost guards: small Lambda (256 MB, 5 s), input size caps, on-demand DynamoDB, a `SUBMIT_ENABLED` kill switch, and an account budget alarm.
+```sh
+npx ampx sandbox   # deploys a personal copy to your AWS account and writes amplify_outputs.json
+npm run dev
+```
+
+Needs Node 22+ and AWS credentials. Dev previews: `?dev=builder&biome=beach`, `?dev=land`, `?gallery`.
 
 ## Deploy
 
 ```sh
-# Backend (AppSync, DynamoDB, Lambda) and hosting, no Git connection needed
-AMPLIFY_APP_ID=<app id> AWS_PROFILE_NAME=<aws profile> scripts/deploy.sh all
+AMPLIFY_APP_ID=<app id> AWS_PROFILE_NAME=<aws profile> scripts/deploy.sh all   # backend + hosting, no Git connection needed
 ```
 
-`amplify.yml` is ready if the Amplify app is later connected to this repo for automatic builds.
+The script runs `ampx pipeline-deploy` for the backend, then uploads the built site as a zip with `create-deployment`. `amplify.yml` is ready if the app is later connected to this repo for automatic builds.
 
 ## License
 
