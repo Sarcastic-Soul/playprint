@@ -1,11 +1,12 @@
 // The finished world. The player finishes it: writes a caption, picks which
 // cards to show, then shares a link. The example result and a world opened
 // from a share link use the same screen in read-only modes.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowCounterClockwise, CheckCircle, DownloadSimple, PencilSimple, ShareNetwork, Sparkle } from '@phosphor-icons/react';
 import { scoreRun, type RunLog, type RunResult } from '../engine';
 import { PocketWorld } from '../world/PocketWorld';
 import { HomeView, type HomeViewHandle } from '../home/HomeView';
+import { BIOMES } from '../home/biomes';
 import type { HomeDesign } from '../home/types';
 import type { Stamp, Stamps } from '../lib/backend';
 import { cardsFor } from './cards';
@@ -31,6 +32,13 @@ export type ResultMode =
   | { kind: 'shared'; id: string; storedResult: RunResult; caption: string; shown: boolean[]; stamps: Stamps };
 
 const STAMP_LABEL: Record<Stamp, string> = { wave: 'Wave', heart: 'Love it', cozy: 'Cozy', wow: 'Wow', sun: 'Sunny' };
+const NO_STAMPS: Stamps = { wave: 0, heart: 0, cozy: 0, wow: 0, sun: 0 };
+
+/** Short /h/<id> links (with a picture of the home in chat previews) only on the hosted app. */
+export function linkFor(id: string, loc: Pick<Location, 'origin' | 'pathname' | 'hostname'> = window.location): string {
+  return loc.hostname.endsWith('.amplifyapp.com') ? `${loc.origin}/h/${id}` : `${loc.origin}${loc.pathname}?w=${id}`;
+}
+const withTimeout = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>((ok) => setTimeout(() => ok(null), ms))]);
 
 export function Result({ run, mode, home = null, caption: initialCaption = '', onPlayAgain }: {
   run: RunLog;
@@ -65,15 +73,28 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
     const base = window.location.origin + window.location.pathname;
     if (mode.kind !== 'own') return base + (mode.kind === 'example' ? '?example' : window.location.search);
     const key = JSON.stringify([caption, shown, home]);
-    if (saved.current?.key === key) return `${base}?w=${saved.current.id}`;
-    const { saveRun } = await import('../lib/backend');
+    if (saved.current?.key === key) return linkFor(saved.current.id);
+    const { saveRun, uploadPreview } = await import('../lib/backend');
     const res = await saveRun(run, caption, shown, home);
     if ('error' in res) {
       setStatus(`${res.error}. Sharing a link to the app instead.`);
       return base;
     }
     saved.current = { key, id: res.id };
-    return `${base}?w=${res.id}`;
+    setLiveId(res.id);
+    // the preview picture goes up before the link is handed out, so the
+    // first chat app to fetch it already sees this home
+    const shot = home ? homeRef.current?.toPNG() : null;
+    if (res.upload && shot && home) {
+      const { previewCard } = await import('../lib/preview');
+      const land = BIOMES[home.biome]?.name ?? '';
+      const title = caption ? `"${caption}"` : `A home on the ${land.toLowerCase()}`;
+      await withTimeout((async () => {
+        const blob = await previewCard(shot, title, `Built on land picked by play · ${land}`);
+        if (blob) await uploadPreview(res.upload!, blob);
+      })(), 8000);
+    }
+    return linkFor(res.id);
   };
 
   const share = async () => {
@@ -107,6 +128,30 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
   const noun = home ? 'home' : 'world';
   const kicker = { own: `Your ${noun}`, example: 'Example result', shared: `A shared ${noun}` }[mode.kind];
   const [stamps, setStamps] = useState<Stamps | null>(mode.kind === 'shared' ? mode.stamps : null);
+  // The home to watch for live stamps: the one opened, or your own once it is shared.
+  const [liveId, setLiveId] = useState<string | null>(mode.kind === 'shared' ? mode.id : null);
+  const [fresh, setFresh] = useState(false);
+  useEffect(() => {
+    if (!liveId) return;
+    let stop: (() => void) | null = null;
+    let gone = false;
+    let timer = 0;
+    void import('../lib/backend').then(({ watchStamps }) => {
+      if (gone) return;
+      stop = watchStamps(liveId, (next) => {
+        setStamps(next);
+        setFresh(true);
+        clearTimeout(timer);
+        timer = window.setTimeout(() => setFresh(false), 1600);
+      });
+    });
+    return () => {
+      gone = true;
+      stop?.();
+      clearTimeout(timer);
+    };
+  }, [liveId]);
+  const shownStamps = stamps ?? (liveId ? NO_STAMPS : null);
   const stampKey = mode.kind === 'shared' ? `pp-stamp-${mode.id}` : '';
   const [stamped, setStamped] = useState<string | null>(() => (stampKey ? localStorage.getItem(stampKey) : null));
   const leaveStamp = async (k: Stamp) => {
@@ -138,16 +183,26 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
         ) : <PocketWorld params={result.portrait} built={ALL_BUILT} size="full" style={FILL} labels interactive ariaLabel={`Pocket world. ${cards.map((c) => `${c.game} built ${c.part}: ${c.band ?? 'no result'}`).join('. ')}.`} />}
       </div>
 
-      {stamps && (
-        <div className="stamps" role="group" aria-label="Leave a stamp">
-          <span className="tag">{stamped ? 'Thanks for visiting' : 'Leave a stamp'}</span>
-          <div className="stamp-row">
+      {shownStamps && (
+        <div className={`stamps ${fresh ? 'fresh' : ''}`} role="group" aria-label={readOnly ? 'Leave a stamp' : 'Stamps from visitors'}>
+          <span className="tag">
+            {readOnly ? (stamped ? 'Thanks for visiting' : 'Leave a stamp') : 'Stamps from visitors'}
+            <span className="live-dot" aria-hidden /> <span className="live-word">live</span>
+          </span>
+          <div className="stamp-row" aria-live="polite">
             {(Object.keys(STAMP_LABEL) as Stamp[]).map((k) => (
-              <button key={k} className={`stamp-btn ${stamped === k ? 'on' : ''}`} disabled={!!stamped} onClick={() => leaveStamp(k)} aria-label={`${STAMP_LABEL[k]}, ${stamps[k]} so far`}>
-                <span>{STAMP_LABEL[k]}</span> <b>{stamps[k]}</b>
-              </button>
+              readOnly ? (
+                <button key={k} className={`stamp-btn ${stamped === k ? 'on' : ''}`} disabled={!!stamped} onClick={() => leaveStamp(k)} aria-label={`${STAMP_LABEL[k]}, ${shownStamps[k]} so far`}>
+                  <span>{STAMP_LABEL[k]}</span> <b>{shownStamps[k]}</b>
+                </button>
+              ) : (
+                <span key={k} className="stamp-btn read" aria-label={`${STAMP_LABEL[k]}: ${shownStamps[k]}`}>
+                  <span>{STAMP_LABEL[k]}</span> <b>{shownStamps[k]}</b>
+                </span>
+              )
             ))}
           </div>
+          {!readOnly && <p className="small soft">Send the link to friends. Their stamps show up here as they leave them.</p>}
         </div>
       )}
 

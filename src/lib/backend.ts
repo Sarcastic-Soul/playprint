@@ -5,6 +5,8 @@ import type { RunLog, RunResult } from '../engine';
 import type { Schema } from '../../amplify/data/resource';
 import type { HomeDesign } from '../home/types';
 
+import { hasBackend } from './hasBackend';
+
 const found = import.meta.glob<{ default: Record<string, unknown> }>('../../amplify_outputs.json', { eager: true });
 const outputs = Object.values(found)[0]?.default;
 
@@ -20,7 +22,7 @@ function client() {
   return clientPromise;
 }
 
-export const hasBackend = (): boolean => !!outputs;
+export { hasBackend };
 
 export interface SavedRun {
   id: string;
@@ -45,17 +47,33 @@ function readStamps(v: unknown): Stamps {
   return out;
 }
 
-/** Verify and store a run. Returns its share id, or an error message. */
-export async function saveRun(log: RunLog, caption: string, shown: boolean[], home?: HomeDesign | null): Promise<{ id: string } | { error: string }> {
+export interface Upload { url: string; fields: Record<string, string> }
+
+/** Verify and store a run. Returns its share id (and a preview upload slot), or an error message. */
+export async function saveRun(log: RunLog, caption: string, shown: boolean[], home?: HomeDesign | null): Promise<{ id: string; upload: Upload | null } | { error: string }> {
   const c = await client();
   if (!c) return { error: 'Sharing is not set up in this build' };
   try {
     const { data, errors } = await c.mutations.submitRun({ log: JSON.stringify(log), caption, shown, home: home ? JSON.stringify(home) : undefined });
     if (errors?.length) return { error: errors[0].message };
     if (!data?.verified || !data.id) return { error: data?.error ?? 'Could not save your world' };
-    return { id: data.id };
+    const up = data.upload ? parse<Upload | null>(data.upload) : null;
+    return { id: data.id, upload: up && typeof up.url === 'string' ? up : null };
   } catch {
     return { error: 'Could not reach the server' };
+  }
+}
+
+/** Upload the link preview picture to S3 with the presigned POST from saveRun. */
+export async function uploadPreview(upload: Upload, png: Blob): Promise<boolean> {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(upload.fields)) form.append(k, v);
+  form.append('file', png);
+  try {
+    const res = await fetch(upload.url, { method: 'POST', body: form });
+    return res.ok;
+  } catch {
+    return false;
   }
 }
 
@@ -90,8 +108,71 @@ export async function stampRun(id: string, stamp: Stamp): Promise<Stamps | null>
   try {
     const { data, errors } = await c.mutations.stampRun({ id, stamp });
     if (errors?.length || data == null) return null;
-    return readStamps(data);
+    return readStamps(data.stamps);
   } catch {
     return null;
+  }
+}
+
+// The generated subscription type is too deep for the type checker; this is its shape.
+interface StampFeed {
+  subscribe(o: { next(d: { id?: string; stamps?: unknown } | null): void; error(e: unknown): void }): { unsubscribe(): void };
+}
+
+/** Live stamps for one home (AppSync subscription). Returns a function that stops watching. */
+export function watchStamps(id: string, onStamps: (s: Stamps) => void): () => void {
+  let stop = false;
+  let sub: { unsubscribe(): void } | null = null;
+  const start = async () => {
+    const c = await client();
+    if (!c || stop) return;
+    const feed = c.subscriptions.onStamp({ id }) as unknown as StampFeed;
+    sub = feed.subscribe({
+      next: (d) => { if (d?.id === id) onStamps(readStamps(d.stamps)); },
+      error: () => undefined,
+    });
+  };
+  void start();
+  return () => {
+    stop = true;
+    sub?.unsubscribe();
+  };
+}
+
+export interface AppStats { runs: number; homes: number; stamps: number; designs: number; lands: Record<string, number> }
+
+/** Anonymous totals kept by the run-stats Lambda. */
+export async function getStats(): Promise<AppStats | null> {
+  const c = await client();
+  if (!c) return null;
+  try {
+    const { data } = await c.models.Stats.get({ id: 'global' });
+    const n = (v: number | null | undefined) => v ?? 0;
+    return {
+      runs: n(data?.runs), homes: n(data?.homes), stamps: n(data?.stamps), designs: n(data?.designs),
+      lands: { meadow: n(data?.meadow), beach: n(data?.beach), desert: n(data?.desert), jungle: n(data?.jungle), mountain: n(data?.mountain), snow: n(data?.snow) },
+    };
+  } catch {
+    return null;
+  }
+}
+
+export type AiWhere = 'house' | 'outside' | 'inside';
+export interface AiDesign {
+  house?: { kit: string; wall: string; roof: string; trim: string };
+  items?: { id: string; zone: string; color?: string }[];
+}
+
+/** Ask Amazon Bedrock (through designRoom) for things from the catalog that match a prompt. */
+export async function designRoom(prompt: string, biome: string, where: AiWhere): Promise<{ design: AiDesign } | { error: string }> {
+  const c = await client();
+  if (!c) return { error: 'Design help is not set up in this build' };
+  try {
+    const { data, errors } = await c.queries.designRoom({ prompt, biome, where });
+    if (errors?.length) return { error: 'Design help is not available right now' };
+    if (!data?.design) return { error: data?.error ?? 'Could not come up with a design' };
+    return { design: parse<AiDesign>(data.design) };
+  } catch {
+    return { error: 'Could not reach the server' };
   }
 }

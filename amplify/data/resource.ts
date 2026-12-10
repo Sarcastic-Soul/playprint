@@ -1,10 +1,12 @@
 import { type ClientSchema, a, defineData } from '@aws-amplify/backend';
+import { designRoom } from '../functions/design-room/resource';
 import { submitRun } from '../functions/submit-run/resource';
 
 // No accounts: anyone can play and share. Runs are only written by the
 // submitRun Lambda, which verifies the run first; stampRun can only add to
 // the visitor stamp counts. The public API key can
 // read a single run by id (for share links) but cannot list or change runs.
+// Stats are only written by the run-stats Lambda (from the Run table stream).
 const schema = a.schema({
   Run: a
     .model({
@@ -20,9 +22,38 @@ const schema = a.schema({
     })
     .authorization((allow) => [allow.publicApiKey().to(['get'])]),
 
+  /** Anonymous totals, one item with id "global". Read-only for the public. */
+  Stats: a
+    .model({
+      runs: a.integer(),
+      homes: a.integer(),
+      stamps: a.integer(),
+      meadow: a.integer(),
+      beach: a.integer(),
+      desert: a.integer(),
+      jungle: a.integer(),
+      mountain: a.integer(),
+      snow: a.integer(),
+      designs: a.integer(),
+    })
+    .authorization((allow) => [allow.publicApiKey().to(['get'])]),
+
   SubmitResult: a.customType({
     id: a.string(),
     verified: a.boolean().required(),
+    error: a.string(),
+    /** Presigned S3 POST ({ url, fields }) for the share preview picture. */
+    upload: a.json(),
+  }),
+
+  StampResult: a.customType({
+    id: a.id().required(),
+    stamps: a.json(),
+  }),
+
+  DesignResult: a.customType({
+    /** { house?: {...}, items?: [{ id, zone, color? }] } chosen from the catalog only. */
+    design: a.json(),
     error: a.string(),
   }),
 
@@ -43,8 +74,29 @@ const schema = a.schema({
   stampRun: a
     .mutation()
     .arguments({ id: a.id().required(), stamp: a.string().required() })
-    .returns(a.json())
+    .returns(a.ref('StampResult'))
     .handler(a.handler.custom({ dataSource: a.ref('Run'), entry: './stampRun.js' }))
+    .authorization((allow) => [allow.publicApiKey()]),
+
+  // Live stamps: anyone looking at a home sees new stamps arrive, filtered to that home.
+  onStamp: a
+    .subscription()
+    .for(a.ref('stampRun'))
+    .arguments({ id: a.id().required() })
+    .handler(a.handler.custom({ entry: './onStamp.js' }))
+    .authorization((allow) => [allow.publicApiKey()]),
+
+  // "Describe your dream room": Bedrock picks things from our catalog only;
+  // the browser then places them with the same rules as the builder.
+  designRoom: a
+    .query()
+    .arguments({
+      prompt: a.string().required(),
+      biome: a.string().required(),
+      where: a.string().required(),
+    })
+    .returns(a.ref('DesignResult'))
+    .handler(a.handler.function(designRoom))
     .authorization((allow) => [allow.publicApiKey()]),
 });
 

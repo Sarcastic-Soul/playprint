@@ -1,7 +1,7 @@
 // The whole ~90 s flow: home -> notice + Say sliders -> 4 games, each
 // followed by a card where the world grows -> finish and share.
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Eye, Play, SquaresFour } from '@phosphor-icons/react';
+import { ArrowRight, Eye, Play, ChartBar, SquaresFour } from '@phosphor-icons/react';
 import {
   ENGINE_VERSION, SAY_PROMPTS, portraitParams, sayVsPlayPartial, scoreBombSquad, scorePumpIt, scoreSplitPot, scoreStuckLock,
   type RunLog, type SayRatings, type Scores, type Trait,
@@ -51,6 +51,9 @@ export function Flow() {
   const [step, setStep] = useState<Step>(() => {
     const q = new URLSearchParams(window.location.search);
     if (q.get('w')) return { kind: 'shared', id: q.get('w')! };
+    // /h/<id> is normally answered by the share-page Lambda; if it reaches the app, open the home
+    const h = /^\/h\/([A-Za-z0-9]{6,16})\/?$/.exec(window.location.pathname);
+    if (h) return { kind: 'shared', id: h[1] };
     return q.has('example') ? { kind: 'example' } : { kind: 'home' };
   });
   const [seed, setSeed] = useState(newSeed);
@@ -101,6 +104,9 @@ export function Flow() {
           </button>
           <a className="link" href="?gallery">
             <SquaresFour weight="bold" size={18} aria-hidden /> See every land, house and item
+          </a>
+          <a className="link" href="?stats">
+            <ChartBar weight="bold" size={18} aria-hidden /> How many homes so far
           </a>
           <p className="small soft">For fun and reflection. Not a personality test or a diagnosis. No sign-up.</p>
         </div>

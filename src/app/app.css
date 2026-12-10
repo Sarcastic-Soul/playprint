@@ -103,3 +103,14 @@
 .stamp-btn.on { background: var(--accent); }
 .stamp-btn:disabled { cursor: default; }
 .stamp-btn:disabled:not(.on) { opacity: 0.6; }
+.stamp-btn.read { cursor: default; }
+.stamps .tag { display: inline-flex; align-items: center; gap: 6px; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-left: 6px; }
+.live-word { font: 500 11px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.8; }
+.stamps.fresh .stamp-row { animation: stamp-in 1.2s ease-out; }
+@keyframes stamp-in { 0% { transform: translateY(-3px); } 30% { transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .live-dot { animation: live 2s ease-in-out infinite; }
+  @keyframes live { 50% { opacity: 0.35; } }
+}
+@media (prefers-reduced-motion: reduce) { .stamps.fresh .stamp-row { animation: none; } }

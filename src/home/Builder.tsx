@@ -2,7 +2,9 @@
 // and furniture inside. The 3D view is the canvas; the panel holds the tabs,
 // the catalog and the tools for the selected item.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowArcLeft, ArrowClockwise, ArrowRight, Check, House, Couch, Tree, Trash, MagnifyingGlassPlus, MagnifyingGlassMinus } from '@phosphor-icons/react';
+import { ArrowArcLeft, ArrowClockwise, ArrowRight, Check, House, Couch, Tree, Trash, MagicWand, MagnifyingGlassPlus, MagnifyingGlassMinus } from '@phosphor-icons/react';
+import { hasBackend } from '../lib/hasBackend';
+import { applySuggestion, housePatch } from './aiPlace';
 import type { Role } from '../pixel/palette';
 import type { World } from '../world/generate';
 import { BIOMES } from './biomes';
@@ -24,6 +26,12 @@ const TABS: { id: Tab; label: string; Icon: typeof House }[] = [
 ];
 
 const SLOT_LABEL = { wall: 'Walls', roof: 'Roof', trim: 'Trim' } as const;
+
+const AI_HINT: Record<Tab, string> = {
+  house: 'A sunny beach hut with a sea blue roof',
+  outside: 'A small garden with a bench and lamps',
+  inside: 'A cozy reading corner with lots of plants',
+};
 
 export function Builder({ land, world, design, onChange, onDone }: {
   land: Land;
@@ -212,6 +220,35 @@ export function Builder({ land, world, design, onChange, onDone }: {
     commit(next);
   };
 
+  // ---- "describe it": Amazon Bedrock suggests catalog things, our rules place them
+  const [aiText, setAiText] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const askAi = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const prompt = aiText.trim();
+    if (!prompt || aiBusy) return;
+    setAiBusy(true);
+    setNote('');
+    try {
+      const { designRoom } = await import('../lib/backend');
+      const res = await designRoom(prompt, land.biome, tab);
+      if ('error' in res) return setNote(`${res.error}.`);
+      if (tab === 'house') {
+        const patch = housePatch(res.design);
+        if (!patch) return setNote('Could not come up with a house for that. Try other words.');
+        setHouse(patch);
+        return setNote('Here is an idea. Change anything you like, or undo it.');
+      }
+      const out = applySuggestion(land, design, tab, res.design);
+      if (!out.placed) return setNote('Could not fit those things. Try other words.');
+      setSel(null);
+      commit(out.design);
+      setNote(`Placed ${out.placed} things${out.skipped.length ? ` (no room for ${out.skipped.join(', ')})` : ''}. Move anything you like, or undo it.`);
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   const biome = land.biome;
   const props = useMemo(() => [...PROPS].sort((a, b) => fit(b, biome) - fit(a, biome)), [biome]);
 
@@ -260,6 +297,17 @@ export function Builder({ land, world, design, onChange, onDone }: {
         </nav>
 
         <div className="tab-body" role="tabpanel">
+          {hasBackend() && (
+            <form className="ai-ask" onSubmit={askAi}>
+              <label htmlFor="ai-text" className="tag"><MagicWand weight="bold" size={14} aria-hidden /> Describe it</label>
+              <div className="ai-row">
+                <input id="ai-text" value={aiText} maxLength={200} placeholder={AI_HINT[tab]} onChange={(e) => setAiText(e.target.value)} disabled={aiBusy} />
+                <button className="btn small" type="submit" disabled={aiBusy || !aiText.trim()}>{aiBusy ? 'Thinking' : 'Suggest'}</button>
+              </div>
+              <p className="small soft">Ideas from Amazon Bedrock, using only things from this catalog. {tab === 'house' ? 'It picks the house and colors.' : `It replaces what is ${tab} now.`}</p>
+            </form>
+          )}
+          {tab === 'house' && note && <p className="note small" role="status">{note}</p>}
           {tab === 'house' && (
             <>
               <p className="tab-hint small soft">Pick a house, then its colors. You can change these any time.</p>

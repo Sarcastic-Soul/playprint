@@ -3,9 +3,12 @@
 // 2. Re-scores the run with the shared engine (src/engine). A log that could
 //    not come from real play throws InvalidLogError and is rejected.
 // 3. Stores the log, the server-computed result, caption and card choice.
+// 4. Returns a short-lived S3 upload slot for the home's link preview picture.
 import { randomBytes } from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb';
+import { S3Client } from '@aws-sdk/client-s3';
+import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { ENGINE_VERSION, InvalidLogError, scoreRun, type RunLog } from '../../../src/engine/index';
 import { suggestBiomes } from '../../../src/home/biomes';
 import { validateDesign } from '../../../src/home/design';
@@ -15,6 +18,9 @@ import type { HomeDesign } from '../../../src/home/types';
 const MAX_LOG_CHARS = 30_000;
 const MAX_CAPTION = 80;
 const MAX_HOME_CHARS = 20_000;
+/** Link preview picture: one PNG under this size, uploaded within a few minutes. */
+export const MAX_PREVIEW_BYTES = 1_500_000;
+const s3 = new S3Client({});
 // Results contain optional fields that may be undefined; drop them.
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
 
@@ -29,6 +35,7 @@ interface Out {
   id: string | null;
   verified: boolean;
   error: string | null;
+  upload?: { url: string; fields: Record<string, string> } | null;
 }
 
 const fail = (error: string): Out => ({ id: null, verified: false, error });
@@ -122,5 +129,23 @@ export const handler = async (event: { arguments: Args }): Promise<Out> => {
     },
     ConditionExpression: 'attribute_not_exists(id)',
   }));
-  return { id, verified: true, error: null };
+  return { id, verified: true, error: null, upload: await previewUpload(id) };
 };
+
+/** A presigned POST for og/<id>.png: PNG only, size-capped, valid for 5 minutes. Null if not set up. */
+async function previewUpload(id: string): Promise<{ url: string; fields: Record<string, string> } | null> {
+  const Bucket = process.env.SHARE_BUCKET;
+  if (!Bucket) return null;
+  try {
+    return await createPresignedPost(s3, {
+      Bucket,
+      Key: `og/${id}.png`,
+      Conditions: [['content-length-range', 1, MAX_PREVIEW_BYTES], ['eq', '$Content-Type', 'image/png']],
+      Fields: { 'Content-Type': 'image/png' },
+      Expires: 300,
+    });
+  } catch {
+    // the run is saved either way; the link just keeps the default preview
+    return null;
+  }
+}

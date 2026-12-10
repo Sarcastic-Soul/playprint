@@ -77,3 +77,11 @@
   border: 2px solid var(--ink); padding: 1px 5px;
 }
 .home-view.compact .item-tag { font-size: 10px; padding: 0 4px; }
+
+/* "Describe it": ask Amazon Bedrock for ideas */
+.ai-ask { display: grid; gap: 6px; padding: 10px; margin-bottom: 12px; background: var(--paper-3); border: var(--bw) solid var(--ink); }
+.ai-ask .tag { display: inline-flex; align-items: center; gap: 6px; width: fit-content; }
+.ai-row { display: flex; gap: 6px; }
+.ai-row input { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; font: inherit; color: var(--ink); background: var(--paper); border: var(--bw) solid var(--ink); }
+.ai-row input:disabled { opacity: 0.6; }
+.ai-row .btn { flex: none; }

@@ -28,3 +28,13 @@
 @media (min-width: 640px) and (max-width: 899px) {
   .gal-lands { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* Stats page */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin: 0; }
+.stat-grid div { border: 3px solid var(--ink); background: var(--paper-3); padding: 12px; display: grid; gap: 6px; }
+.stat-grid dd { margin: 0; font-size: 56px; line-height: 1; }
+.stat-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 640px; }
+.stat-bars li { display: grid; grid-template-columns: 90px 1fr 48px; align-items: center; gap: 10px; font-weight: 700; }
+.stat-bars b { text-align: right; }
+.stat-bar { height: 18px; border: 2px solid var(--ink); background: var(--paper); }
+.stat-bar i { display: block; height: 100%; background: var(--accent); }

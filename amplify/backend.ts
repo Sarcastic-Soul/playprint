@@ -1,15 +1,80 @@
 import { defineBackend } from '@aws-amplify/backend';
-import { Tags } from 'aws-cdk-lib';
+import { Duration, Stack, Tags } from 'aws-cdk-lib';
+import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
+import { EventSourceMapping, FunctionUrlAuthType, StartingPosition } from 'aws-cdk-lib/aws-lambda';
+import { BlockPublicAccess, Bucket, HttpMethods } from 'aws-cdk-lib/aws-s3';
 import { data } from './data/resource';
+import { designRoom } from './functions/design-room/resource';
+import { runStats } from './functions/run-stats/resource';
+import { sharePage } from './functions/share-page/resource';
 import { submitRun } from './functions/submit-run/resource';
 
-const backend = defineBackend({ data, submitRun });
+const backend = defineBackend({ data, submitRun, designRoom, sharePage, runStats });
 
-// The Lambda writes runs straight to the Run table (same stack, see
-// resourceGroupName in its resource file).
+// Every function lives in the data stack (resourceGroupName 'data'), so
+// tables, the bucket and functions can reference each other without
+// circular dependencies between stacks.
 const runTable = backend.data.resources.tables['Run'];
+const statsTable = backend.data.resources.tables['Stats'];
+const dataStack = Stack.of(runTable);
+const APP_ORIGIN = 'https://main.dcm7xr6mh0a1c.amplifyapp.com';
+
+// ---- submitRun: verifies and writes runs, hands out preview upload slots
 runTable.grantWriteData(backend.submitRun.resources.lambda);
 backend.submitRun.addEnvironment('RUN_TABLE_NAME', runTable.tableName);
+
+// ---- S3: link preview pictures (private; served through share-page)
+const shareBucket = new Bucket(dataStack, 'SharePreviews', {
+  blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
+  enforceSSL: true,
+  cors: [{
+    allowedMethods: [HttpMethods.POST],
+    allowedOrigins: [APP_ORIGIN, 'http://localhost:5173', 'http://localhost:5174', 'http://127.0.0.1:5174'],
+    allowedHeaders: ['*'],
+  }],
+  // previews only matter while links are being shared; judging ends Feb 2027
+  lifecycleRules: [{ expiration: Duration.days(400) }],
+});
+shareBucket.grantPut(backend.submitRun.resources.lambda);
+backend.submitRun.addEnvironment('SHARE_BUCKET', shareBucket.bucketName);
+
+// ---- share-page: /h/<id> preview pages, via a public Lambda Function URL
+runTable.grantReadData(backend.sharePage.resources.lambda);
+shareBucket.grantRead(backend.sharePage.resources.lambda);
+backend.sharePage.addEnvironment('RUN_TABLE_NAME', runTable.tableName);
+backend.sharePage.addEnvironment('SHARE_BUCKET', shareBucket.bucketName);
+const shareUrl = backend.sharePage.resources.lambda.addFunctionUrl({ authType: FunctionUrlAuthType.NONE });
+
+// ---- run-stats: anonymous totals from the Run table's DynamoDB stream
+statsTable.grantWriteData(backend.runStats.resources.lambda);
+backend.runStats.addEnvironment('STATS_TABLE_NAME', statsTable.tableName);
+const streamPolicy = new PolicyStatement({
+  actions: ['dynamodb:DescribeStream', 'dynamodb:GetRecords', 'dynamodb:GetShardIterator', 'dynamodb:ListStreams'],
+  resources: [runTable.tableStreamArn!],
+});
+backend.runStats.resources.lambda.addToRolePolicy(streamPolicy);
+const mapping = new EventSourceMapping(dataStack, 'RunStatsStream', {
+  target: backend.runStats.resources.lambda,
+  eventSourceArn: runTable.tableStreamArn!,
+  startingPosition: StartingPosition.LATEST,
+  batchSize: 50,
+  maxBatchingWindow: Duration.seconds(5),
+  retryAttempts: 2,
+  bisectBatchOnError: true,
+});
+// the stream read permission must exist before the mapping is created
+const streamGrant = backend.runStats.resources.lambda.role?.node.tryFindChild('DefaultPolicy');
+if (streamGrant) mapping.node.addDependency(streamGrant);
+
+// ---- design-room: Amazon Bedrock (Nova Lite), plus the daily cap counter
+statsTable.grantWriteData(backend.designRoom.resources.lambda);
+backend.designRoom.addEnvironment('STATS_TABLE_NAME', statsTable.tableName);
+backend.designRoom.resources.lambda.addToRolePolicy(new PolicyStatement({
+  actions: ['bedrock:InvokeModel'],
+  resources: [`arn:aws:bedrock:${dataStack.region}::foundation-model/amazon.nova-lite-v1:0`],
+}));
+
+backend.addOutput({ custom: { sharePageUrl: shareUrl.url } });
 
 // Tag everything so the cost of this project is easy to find.
 Tags.of(backend.stack).add('project', 'playprint');

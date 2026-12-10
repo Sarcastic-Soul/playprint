@@ -22,5 +22,6 @@ export function request(ctx) {
 
 export function response(ctx) {
   if (ctx.error) util.error('Could not leave a stamp', 'StampFailed');
-  return ctx.result.stamps;
+  // id is returned so the onStamp subscription can filter by home
+  return { id: ctx.args.id, stamps: ctx.result.stamps };
 }
