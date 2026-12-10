@@ -11,6 +11,7 @@
 .home-title span { background: var(--paper); padding: 0 8px 0 6px; margin-left: -6px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .sticker { position: absolute; top: 12px; right: 14px; width: 66px; height: 66px; background: var(--accent); border: 3px solid var(--ink); border-radius: 50%; display: grid; place-items: center; align-content: center; font-size: 26px; line-height: 0.9; transform: rotate(9deg); pointer-events: none; }
 .sticker small { display: block; font: 500 11px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
+@media (max-width: 480px) { .sticker { top: 112px; } } /* below the two-line title, so it never covers a word */
 .home-body { padding: 20px 16px 28px; display: grid; gap: 14px; justify-items: start; }
 .home-body .btn { width: calc(100% - 8px); }
 .lede { font-size: 18px; line-height: 1.35; max-width: 34ch; }
@@ -162,7 +163,7 @@
 @media (max-width: 600px) {
   .reveal { left: 8px; right: 8px; top: 8px; padding: 10px 12px 10px; gap: 4px; }
   .reveal-line { font-size: 20px; }
-  .reveal .small { display: none; }
+  .reveal .hint { display: none; } /* only the hint text: buttons here are .btn.small too */
 }
 .guess-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .guess-row .btn { width: auto; padding: 0 16px; }

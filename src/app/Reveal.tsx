@@ -58,13 +58,13 @@ export function RevealPanel({ lines, step, who, onNext, onSkip, guess }: {
           <>
             <span className="tag">Before you look around</span>
             <p className="reveal-line display">How well do you know them?</p>
-            <p className="small">Guess how they played {n === 1 ? 'one game' : `${n} games`}. Each keepsake shows the answer. Only your score is kept, never your answers.</p>
+            <p className="small hint">Guess how they played {n === 1 ? 'one game' : `${n} games`}. Each keepsake shows the answer. Only your score is kept, never your answers.</p>
           </>
         ) : (
           <>
             <span className="tag">The keepsakes</span>
             <p className="reveal-line display">{who === 'you' ? 'Each game left something in your yard.' : 'Each game left something in their yard.'}</p>
-            <p className="small">{who === 'you' ? 'See what each one says about how you played.' : 'See what each one says about how they played.'}</p>
+            <p className="small hint">{who === 'you' ? 'See what each one says about how you played.' : 'See what each one says about how they played.'}</p>
           </>
         )
       ) : l ? (
