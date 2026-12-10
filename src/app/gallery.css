@@ -54,3 +54,10 @@
 .town-card img { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630; image-rendering: pixelated; }
 .town-ph { display: grid; place-items: center; aspect-ratio: 1200 / 630; }
 .town-empty { display: grid; gap: 6px; padding: 14px; border: 3px dashed var(--ink); max-width: 640px; }
+.town-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.town-actions .btn { width: auto; padding: 0 22px; }
+.town-card { position: relative; }
+.town-tag { position: absolute; top: 8px; left: 8px; background: var(--ink); color: var(--paper); font-size: 12px; padding: 2px 8px; letter-spacing: 0.04em; text-transform: uppercase; }
+.town-samples { display: grid; gap: 10px; margin-top: 28px; }
+.town-samples h2 { margin: 0; font-size: clamp(24px, 3vw, 34px); }
+.town-actions a.btn { text-decoration: none; }

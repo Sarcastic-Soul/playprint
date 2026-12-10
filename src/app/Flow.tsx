@@ -15,6 +15,7 @@ import { pumpItCard, bombSquadCard, splitPotCard, stuckLockCard } from './cards'
 import { GameCard } from './GameCard';
 import { Result } from './Result';
 import { EXAMPLE_CAPTION, EXAMPLE_RUN, exampleHome } from './example';
+import { sampleBySlug, sampleHome } from './samples';
 import type { SavedRun } from '../lib/backend';
 import { Builder } from '../home/Builder';
 import { HomeView } from '../home/HomeView';
@@ -34,7 +35,7 @@ type Step =
   | { kind: 'land' }
   | { kind: 'build' }
   | { kind: 'result' }
-  | { kind: 'example' }
+  | { kind: 'example'; sample?: string }
   | { kind: 'shared'; id: string };
 
 const TRAITS: Trait[] = ['risk', 'impulse', 'fairness', 'persistence'];
@@ -56,6 +57,7 @@ export function Flow() {
     // /h/<id> is normally answered by the share-page Lambda; if it reaches the app, open the home
     const h = /^\/h\/([A-Za-z0-9]{6,16})\/?$/.exec(window.location.pathname);
     if (h) return { kind: 'shared', id: h[1] };
+    if (sampleBySlug(q.get('sample'))) return { kind: 'example', sample: q.get('sample')! };
     return q.has('example') ? { kind: 'example' } : { kind: 'home' };
   });
   const [seed, setSeed] = useState(newSeed);
@@ -232,6 +234,8 @@ export function Flow() {
   // Example result for judges: a bundled run scored by the same engine.
   if (step.kind === 'shared') return <SharedWorld id={step.id} onPlay={restart} />;
 
+  const smp = step.kind === 'example' ? sampleBySlug(step.sample ?? null) : null;
+  if (smp) return <Result run={smp.run} home={sampleHome(smp)} mode={{ kind: 'example', sample: smp.slug }} caption={smp.caption} onPlayAgain={restart} />;
   return <Result run={EXAMPLE_RUN} home={exampleHome()} mode={{ kind: 'example' }} caption={EXAMPLE_CAPTION} onPlayAgain={restart} />;
 }
 

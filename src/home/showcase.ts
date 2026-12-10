@@ -6,7 +6,7 @@ import type { PortraitParams } from '../engine/profile';
 import { defaultDesign, doorFront, findSpot, makeCtx } from './design';
 import { generateLand } from './land';
 import { itemById, keepsakeId } from './models';
-import type { BiomeId, HomeDesign, PlacedItem } from './types';
+import type { BiomeId, HomeDesign, Land, PlacedItem } from './types';
 
 export const SHOWCASE_PARAMS: Record<BiomeId, PortraitParams> = {
   meadow: { shape: 0.5, texture: 0.5, warmth: 0.6, edge: 0.5, motion: 0.5 },
@@ -54,7 +54,14 @@ export function showcaseHome(biome: BiomeId): HomeDesign {
   const hit = cache.get(biome);
   if (hit) return hit;
   const { land } = generateLand(SHOWCASE_PARAMS[biome], biome, SHOWCASE_SEED);
-  const d = defaultDesign(land, showcaseKeepsakes(biome));
+  const d = furnishShowcase(land, defaultDesign(land, showcaseKeepsakes(biome)));
+  cache.set(biome, d);
+  return d;
+}
+
+/** Add the showcase furniture for the design's land to a default design (in place), with the builder's rules. */
+export function furnishShowcase(land: Land, d: HomeDesign): HomeDesign {
+  const biome = d.biome;
   const add = (where: 'outside' | 'inside', id: string, near: { x: number; z: number }, r: PlacedItem['r'] = 0) => {
     const m = itemById(id);
     if (!m) return;
@@ -65,6 +72,5 @@ export function showcaseHome(biome: BiomeId): HomeDesign {
   EXTRA_OUTSIDE[biome].forEach((id, i) => add('outside', id, { x: f.x + (i % 2 ? 3 : -3), z: f.z + 1 + (i >> 1) }));
   const room = makeCtx(land, d).house.interior;
   EXTRA_INSIDE[biome].forEach((id, i) => add('inside', id, { x: i === 1 ? room.w - 1 : i * 2, z: i === 1 ? room.d - 2 : 0 }));
-  cache.set(biome, d);
   return d;
 }

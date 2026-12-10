@@ -120,3 +120,4 @@
 .town-opt span:first-of-type { font-weight: 700; }
 .town-opt .small { grid-column: 2; }
 .btn.danger.armed { background: var(--accent); }
+.actions a.btn { text-decoration: none; }

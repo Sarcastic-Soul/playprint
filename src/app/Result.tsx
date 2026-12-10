@@ -29,7 +29,7 @@ const RESEARCH_URL = 'https://github.com/Sarcastic-Soul/playprint/tree/main/docs
 
 export type ResultMode =
   | { kind: 'own' }
-  | { kind: 'example' }
+  | { kind: 'example'; sample?: string }
   | { kind: 'shared'; id: string; storedResult: RunResult; caption: string; shown: boolean[]; stamps: Stamps };
 
 const STAMP_LABEL: Record<Stamp, string> = { wave: 'Wave', heart: 'Love it', cozy: 'Cozy', wow: 'Wow', sun: 'Sunny' };
@@ -52,6 +52,8 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
   const result = useMemo(() => scoreRun(run), [run]);
   const cards = useMemo(() => cardsFor(result.scores), [result]);
   const readOnly = mode.kind === 'shared';
+  // example and sample pages show the caption and cards as a visitor sees them
+  const display = mode.kind !== 'own';
   const [caption, setCaption] = useState(mode.kind === 'shared' ? mode.caption : initialCaption);
   const [shown, setShown] = useState<boolean[]>(mode.kind === 'shared' ? mode.shown : [true, true, true, true]);
   const [status, setStatus] = useState('');
@@ -73,7 +75,7 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
   /** Save once per caption + card choice, and reuse the link after that. */
   const shareUrl = async (): Promise<string> => {
     const base = window.location.origin + window.location.pathname;
-    if (mode.kind !== 'own') return base + (mode.kind === 'example' ? '?example' : window.location.search);
+    if (mode.kind !== 'own') return base + (mode.kind === 'example' ? (mode.sample ? `?sample=${mode.sample}` : '?example') : window.location.search);
     const key = JSON.stringify([caption, shown, home, listed]);
     if (saved.current?.key === key) return linkFor(saved.current.id);
     const { saveRun, uploadPreview } = await import('../lib/backend');
@@ -139,7 +141,7 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
   };
 
   const noun = home ? 'home' : 'world';
-  const kicker = { own: `Your ${noun}`, example: 'Example result', shared: `A shared ${noun}` }[mode.kind];
+  const kicker = mode.kind === 'example' && mode.sample ? 'Sample home' : { own: `Your ${noun}`, example: 'Example result', shared: `A shared ${noun}` }[mode.kind];
   const [stamps, setStamps] = useState<Stamps | null>(mode.kind === 'shared' ? mode.stamps : null);
   // The home to watch for live stamps: the one opened, or your own once it is shared.
   const [liveId, setLiveId] = useState<string | null>(mode.kind === 'shared' ? mode.id : null);
@@ -217,7 +219,13 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
     <main className="app result">
       <header className="screen-head">
         <span className="kicker">{kicker}</span>
-        {mode.kind === 'example' && <p className="small soft">A bundled example run, scored by the same code as a real one.</p>}
+        {mode.kind === 'example' && (
+          <p className="small soft">
+            {mode.sample
+              ? 'A made-up sample player, not a real person. Their play log is bundled with the app and scored by the same code as a real run.'
+              : 'A bundled example run, scored by the same code as a real one.'}
+          </p>
+        )}
         {mode.kind === 'shared' && (
           <p className="small soft verified">
             <CheckCircle weight="bold" size={16} aria-hidden />
@@ -255,7 +263,7 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
         </div>
       )}
 
-      {readOnly ? (
+      {display ? (
         caption && <p className="caption-read display">"{caption}"</p>
       ) : (
         <label className="caption">
@@ -264,7 +272,7 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
         </label>
       )}
 
-      {!readOnly && (
+      {!display && (
         <fieldset className="pick">
           <legend className="tag">Cards to show when you share</legend>
           {cards.map((c, i) => (
@@ -286,6 +294,12 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
                 <Shuffle weight="bold" size={20} aria-hidden /> Visit another home
               </button>
             )}
+          </>
+        ) : mode.kind === 'example' ? (
+          <>
+            <button className="btn" onClick={onPlayAgain}><Sparkle weight="fill" size={24} aria-hidden /> Build your own home</button>
+            <a className="btn alt small" href="./?town"><Shuffle weight="bold" size={20} aria-hidden /> Visit the town</a>
+            <button className="btn alt small" onClick={share} disabled={busy}><ShareNetwork weight="bold" size={20} aria-hidden /> Share this page</button>
           </>
         ) : (
           <>
@@ -317,9 +331,9 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
       </section>
 
       <footer className="result-foot">
-        {!readOnly && (
+        {mode.kind === 'own' && (
           <button className="btn alt" onClick={onPlayAgain}>
-            <ArrowCounterClockwise weight="bold" size={22} aria-hidden /> {mode.kind === 'example' ? 'Play it yourself' : 'Play again'}
+            <ArrowCounterClockwise weight="bold" size={22} aria-hidden /> Play again
           </button>
         )}
         <p className="small soft">
