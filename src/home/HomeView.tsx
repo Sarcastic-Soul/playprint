@@ -59,11 +59,13 @@ export const HomeView = forwardRef<HomeViewHandle, {
   const scene = useMemo(() => toScene(makeCtx(made.land, design)), [made, design]);
   // during the reveal: face the yard and lift the keepsake that just arrived
   // and come in a little closer while it runs
+  // (not on the intro card, so the whole island shows first)
+  const zoomed = revealing && reveal > 0;
   useEffect(() => {
-    if (!revealing) return;
+    if (!zoomed) return;
     stage.current?.zoomBy(REVEAL_ZOOM);
     return () => stage.current?.zoomBy(1 / REVEAL_ZOOM);
-  }, [revealing]);
+  }, [zoomed]);
   useEffect(() => {
     if (!revealing) {
       stage.current?.select(null);
@@ -110,14 +112,23 @@ export const HomeView = forwardRef<HomeViewHandle, {
       setTags([]);
     };
   }, [mode, scene, yardTags, revealing, focusKey, firstStamp]); // eslint-disable-line react-hooks/exhaustive-deps
-  const tagName = (key: string) => (isStampItem(idAt(key))
-    ? `${stampTotal} ${stampTotal === 1 ? 'visitor stamp' : 'visitor stamps'}`
-    : itemLabel?.(idAt(key)) ?? itemById(idAt(key))?.name ?? '');
+  // On a narrow view the keepsake tags drop the game name ("said careful,
+  // played bold"): the object itself shows which game it is.
+  const box = useRef<HTMLDivElement>(null);
+  const narrow = () => (box.current?.clientWidth ?? 1000) < 560;
+  const tagName = (key: string) => {
+    if (isStampItem(idAt(key))) return `${stampTotal} ${stampTotal === 1 ? 'visitor stamp' : 'visitor stamps'}`;
+    const full = itemLabel?.(idAt(key)) ?? itemById(idAt(key))?.name ?? '';
+    return narrow() && isKeepsake(idAt(key)) && full.includes(': ') ? full.slice(full.indexOf(': ') + 2) : full;
+  };
   // Nudge tags up so none overlap (rough box from the name length).
   const placed = useMemo(() => {
     const boxes: { x0: number; x1: number; y: number }[] = [];
-    return [...tags].sort((a, b) => b.y - a.y).map((t) => {
-      const half = (tagName(t.key).length * 7 + 14) / 2;
+    const w = box.current?.clientWidth ?? Infinity;
+    return [...tags].sort((a, b) => b.y - a.y).map((t0) => {
+      const half = (tagName(t0.key).length * 7 + 14) / 2;
+      // keep each tag inside the view
+      const t = { ...t0, x: Math.min(Math.max(t0.x, half + 4), w - half - 4) };
       let y = t.y;
       for (let moved = true; moved;) {
         moved = false;
@@ -145,7 +156,7 @@ export const HomeView = forwardRef<HomeViewHandle, {
   ];
 
   return (
-    <div className={`home-view ${compact ? 'compact' : ''}`}>
+    <div ref={box} className={`home-view ${compact ? 'compact' : ''}`}>
       <HomeCanvas
         ref={stage}
         world={made.world}

@@ -120,6 +120,20 @@ const SAY: Record<BiomeId, Partial<Record<Dial, { hi?: string; lo?: string }>>> 
   meadow: {},
 };
 
+/**
+ * A dial's sentence is only said when the game's own result card would say
+ * the same (its "careful" / "bold" band), so the land never tells a player
+ * "you pumped with care" while their card says "balanced". Values are dial
+ * units, from the band cuts in src/engine/games.
+ */
+const GATE: Record<Dial, { hi: number; lo: number }> = {
+  shape: { hi: 0.6, lo: 0.2 }, // Pump It: bold above 1.1 of the best, careful below 0.7
+  texture: { hi: 4 / 6, lo: 1 / 6 }, // Bomb Squad: 4+ bombs quick, 0-1 careful
+  warmth: { hi: 1, lo: 4 / 6 }, // Split the Pot: offers of 6+ generous, under 4 kept most
+  edge: { hi: 4 / 6, lo: 0 }, // turning down offers under 4
+  motion: { hi: 20 / 30, lo: 10 / 30 }, // Stuck Lock: 20 s+ kept at it, under 10 s let go early
+};
+
 const MEADOW_WHY = 'Your games landed near the middle, so the land rolls softly with trees and flowers.';
 
 const unit = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.5);
@@ -149,7 +163,8 @@ function reason(b: BiomeId, p: PortraitParams): string {
     const d = p[k] - 0.5;
     const gain = (a.w[k] ?? 0) * d;
     const line = d >= 0 ? say[k]?.hi : say[k]?.lo;
-    if (line && gain > bestGain) {
+    const clear = d >= 0 ? p[k] >= GATE[k].hi : p[k] < GATE[k].lo;
+    if (line && clear && gain > bestGain) {
       best = line;
       bestGain = gain;
     }

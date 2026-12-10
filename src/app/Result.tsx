@@ -271,6 +271,12 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
     const { stampRun } = await import('../lib/backend');
     const next = await stampRun(mode.id, k);
     if (next) setStamps(next);
+    else {
+      // refused (a daily cap) or offline: undo, so the count stays true
+      setStamps((s) => (s ? { ...s, [k]: Math.max(0, s[k] - 1) } : s));
+      setStamped(null);
+      try { localStorage.removeItem(stampKey); } catch { /* ignore */ }
+    }
   };
 
   return (

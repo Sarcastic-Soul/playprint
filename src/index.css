@@ -43,7 +43,7 @@ button, input { font: inherit; color: inherit; }
   min-height: 100dvh;
   margin: 0 auto;
   background: var(--paper);
-  overflow-x: hidden;
+  overflow-x: clip; /* not hidden: that makes .app a scroll box and breaks the sticky footers */
 }
 @media (min-width: 640px) {
   .app { min-height: min(900px, calc(100dvh - 48px)); margin: 24px auto; box-shadow: 0 0 0 4px var(--ink), 12px 12px 0 4px var(--ink); }

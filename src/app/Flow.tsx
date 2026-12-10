@@ -141,7 +141,7 @@ export function Flow() {
             <ChartBar weight="bold" size={18} aria-hidden /> How many homes so far
           </a>
           <SoundToggle label />
-          <p className="small soft">For fun and reflection. Not a personality test or a diagnosis. No sign-up.</p>
+          <p className="small soft">The games take 90 seconds; building your home takes as long as you like. For fun and reflection, not a personality test or a diagnosis. No sign-up.</p>
         </div>
       </main>
     );

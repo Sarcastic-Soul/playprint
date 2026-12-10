@@ -26,6 +26,12 @@ export default function Stats() {
       </header>
       {stats === 'loading' && <p className="soft">Loading…</p>}
       {stats === null && <p className="soft">The numbers are not available in this build.</p>}
+      {s && s.homes === 0 && (
+        <div className="town-empty">
+          <p>No homes yet. The first one shared shows up here within a few seconds.</p>
+          <p className="small"><a className="link" href="./">Play and share yours</a> or <a className="link" href="./?g=demo">see a demo group</a>.</p>
+        </div>
+      )}
       {s && (
         <>
           <dl className="stat-grid">
