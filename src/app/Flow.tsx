@@ -17,6 +17,7 @@ import { Result } from './Result';
 import { EXAMPLE_CAPTION, EXAMPLE_RUN, exampleHome } from './example';
 import type { SavedRun } from '../lib/backend';
 import { Builder } from '../home/Builder';
+import { earnedKeepsakes } from '../home/keepsakes';
 import { defaultDesign } from '../home/design';
 import { generateLand } from '../home/land';
 import { LandPick } from '../home/LandPick';
@@ -68,6 +69,8 @@ export function Flow() {
     stuckLock: run.stuckLock ? scoreStuckLock(run.stuckLock) : undefined,
   }), [run]);
   const params = useMemo(() => portraitParams(scores), [scores]);
+  // one keepsake per finished game, shaped by how it was played
+  const earned = useMemo(() => earnedKeepsakes(sayVsPlayPartial(say as SayRatings, scores)), [say, scores]);
   const made = useMemo(() => (home ? generateLand(params, home.biome, seed) : null), [params, home?.biome, seed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const restart = () => {
@@ -206,7 +209,7 @@ export function Flow() {
         params={params}
         seed={seed}
         onPick={(b) => {
-          setHome(defaultDesign(generateLand(params, b, seed).land));
+          setHome(defaultDesign(generateLand(params, b, seed).land, earned));
           go({ kind: 'build' });
         }}
       />
@@ -214,7 +217,7 @@ export function Flow() {
   }
 
   if (step.kind === 'build' && home && made) {
-    return <Builder land={made.land} world={made.world} design={home} onChange={setHome} onDone={() => go({ kind: 'result' })} />;
+    return <Builder land={made.land} world={made.world} design={home} earned={earned} onChange={setHome} onDone={() => go({ kind: 'result' })} />;
   }
 
   if (step.kind === 'result' || step.kind === 'build') {

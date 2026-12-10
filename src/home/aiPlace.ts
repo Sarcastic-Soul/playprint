@@ -3,8 +3,8 @@
 // every item is placed with the builder's own rules (findSpot / canPlace), so
 // the result is always something a player could have built by hand.
 import { findSpot, footprint, makeCtx, type Where } from './design';
-import { HOUSE_KITS, itemById } from './models';
-import { LIMITS, PICKABLE, type HomeDesign, type HouseKitId, type Land, type PlacedItem } from './types';
+import { HOUSE_KITS, isKeepsake, itemById } from './models';
+import { LIMITS, PICKABLE, type HomeDesign, type HouseKitId, type Land } from './types';
 import type { Role } from '../pixel/palette';
 
 export interface Suggestion {
@@ -42,10 +42,11 @@ export function housePatch(s: Suggestion): Partial<HomeDesign['house']> | null {
  * not fit.
  */
 export function applySuggestion(land: Land, design: HomeDesign, where: Where, s: Suggestion): { design: HomeDesign; placed: number; skipped: string[] } {
-  const next: HomeDesign = { ...design, [where]: [] as PlacedItem[] };
+  // keepsakes stay: they were earned by play, not picked from the catalog
+  const next: HomeDesign = { ...design, [where]: design[where].filter((p) => isKeepsake(p.id)) };
   const wanted = (s.items ?? [])
     .map((it) => ({ it, m: itemById(it.id) }))
-    .filter((x) => x.m && x.m.kind === (where === 'inside' ? 'furniture' : 'prop'));
+    .filter((x) => x.m && !isKeepsake(x.m.id) && x.m.kind === (where === 'inside' ? 'furniture' : 'prop'));
   const skipped: string[] = [];
   for (const { it, m } of wanted) {
     if (next[where].length >= LIMITS[where]) break;
@@ -74,5 +75,5 @@ export function applySuggestion(land: Land, design: HomeDesign, where: Where, s:
     }
     next[where] = [...next[where], { id: m!.id, x: spot.x, z: spot.z, r: 0, ...(m!.accent && isRole(it.color) ? { c: it.color } : {}) }];
   }
-  return { design: next, placed: next[where].length, skipped };
+  return { design: next, placed: next[where].filter((p) => !isKeepsake(p.id)).length, skipped };
 }

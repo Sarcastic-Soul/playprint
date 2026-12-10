@@ -3,6 +3,7 @@
 import { ENGINE_VERSION, POP_POINTS, TRIALS, scoreRun, trialOnsets, type PumpEvent, type RunLog, type TapEvent } from '../engine';
 import { suggestBiomes } from '../home/biomes';
 import { defaultDesign, doorFront, findSpot, makeCtx } from '../home/design';
+import { earnedKeepsakes } from '../home/keepsakes';
 import { generateLand } from '../home/land';
 import { itemById } from '../home/models';
 import type { HomeDesign, PlacedItem } from '../home/types';
@@ -56,7 +57,7 @@ export function exampleHome(): HomeDesign {
   const offers = suggestBiomes(params);
   const biome = (offers.find((o) => o.id === 'beach') ?? offers[0]).id;
   const { land } = generateLand(params, biome, EXAMPLE_RUN.seed);
-  const d = defaultDesign(land);
+  const d = defaultDesign(land, earnedKeepsakes(scoreRun(EXAMPLE_RUN).sayVsPlay));
   d.house = { ...d.house, wall: 'cream', trim: 'umber' };
   const add = (where: 'outside' | 'inside', id: string, near: { x: number; z: number }, r: PlacedItem['r'] = 0, c?: PlacedItem['c']) => {
     const m = itemById(id);

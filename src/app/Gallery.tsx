@@ -4,7 +4,8 @@
 import { ArrowLeft } from '@phosphor-icons/react';
 import { BIOME_IDS, BIOMES } from '../home/biomes';
 import { HomeView } from '../home/HomeView';
-import { FURNITURE, HOUSE_KITS, PROPS } from '../home/models';
+import { FURNITURE, HOUSE_KITS, PROPS, itemById, keepsakeId, type KeepsakeGame } from '../home/models';
+import { LEVEL_WORDS } from '../home/keepsakes';
 import { SHOWCASE_PARAMS, SHOWCASE_SEED, showcaseHome } from '../home/showcase';
 import { Thumb, houseModel } from '../home/Thumb';
 import type { BiomeId, HouseKitId, HouseSpec, ItemModel } from '../home/types';
@@ -18,6 +19,13 @@ const KIT_COLORS: Record<HouseKitId, Omit<HouseSpec, 'kit'>> = {
   stilt: { wall: 'cream', roof: 'sea', trim: 'honey' },
   dome: { wall: 'cream', roof: 'sea', trim: 'umber' },
 };
+
+const KEEP_ROWS: { game: KeepsakeGame; title: string; words: string[]; levels: string[] }[] = ([
+  ['pump', 'Pump It', LEVEL_WORDS.risk],
+  ['bomb', 'Bomb Squad', LEVEL_WORDS.impulse],
+  ['split', 'Split the Pot', LEVEL_WORDS.fairness],
+  ['lock', 'Stuck Lock', LEVEL_WORDS.persistence],
+] as const).map(([game, title, words]) => ({ game, title, words: [...words], levels: [0, 1, 2].map((l) => keepsakeId(game, l as 0 | 1 | 2)) }));
 
 const names = (ids: BiomeId[] | undefined) => (ids?.length ? ids.map((b) => BIOMES[b].name).join(', ') : 'Any land');
 
@@ -67,6 +75,29 @@ export default function Gallery() {
               </li>
             );
           })}
+        </ul>
+      </section>
+
+      <section aria-labelledby="g-keeps">
+        <h2 id="g-keeps" className="display gal-h2">Keepsakes</h2>
+        <p className="small soft gal-note">Earned, not picked. Each game leaves one in your yard, and how you played decides which one. Visitors see a tag like "Pump It: said careful, played bold".</p>
+        <ul className="gal-keeps">
+          {KEEP_ROWS.map((row) => (
+            <li key={row.game} className="gal-keep-row">
+              <strong className="display">{row.title}</strong>
+              <ul className="gal-items" aria-label={`${row.title} keepsakes`}>
+                {row.levels.map((id, l) => {
+                  const m = itemById(id)!;
+                  return (
+                    <li key={id} className="gal-item">
+                      <Thumb model={m} biome="meadow" size={112} />
+                      <span className="small">{row.words[l]}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          ))}
         </ul>
       </section>
 

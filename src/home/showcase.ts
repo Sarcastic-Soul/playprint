@@ -5,7 +5,7 @@
 import type { PortraitParams } from '../engine/profile';
 import { defaultDesign, doorFront, findSpot, makeCtx } from './design';
 import { generateLand } from './land';
-import { itemById } from './models';
+import { itemById, keepsakeId } from './models';
 import type { BiomeId, HomeDesign, PlacedItem } from './types';
 
 export const SHOWCASE_PARAMS: Record<BiomeId, PortraitParams> = {
@@ -37,13 +37,24 @@ const EXTRA_INSIDE: Record<BiomeId, string[]> = {
 
 export const SHOWCASE_SEED = 'gallery';
 
+/** Keepsake levels for each showcase home (pump, bomb, split, lock), to match its play settings. */
+const SHOWCASE_LEVELS: Record<BiomeId, [0 | 1 | 2, 0 | 1 | 2, 0 | 1 | 2, 0 | 1 | 2]> = {
+  meadow: [1, 1, 1, 1],
+  beach: [0, 2, 2, 1],
+  desert: [1, 2, 2, 0],
+  jungle: [1, 0, 1, 2],
+  mountain: [2, 1, 0, 1],
+  snow: [1, 2, 0, 1],
+};
+export const showcaseKeepsakes = (b: BiomeId) => (['pump', 'bomb', 'split', 'lock'] as const).map((g, i) => keepsakeId(g, SHOWCASE_LEVELS[b][i]));
+
 const cache = new Map<BiomeId, HomeDesign>();
 
 export function showcaseHome(biome: BiomeId): HomeDesign {
   const hit = cache.get(biome);
   if (hit) return hit;
   const { land } = generateLand(SHOWCASE_PARAMS[biome], biome, SHOWCASE_SEED);
-  const d = defaultDesign(land);
+  const d = defaultDesign(land, showcaseKeepsakes(biome));
   const add = (where: 'outside' | 'inside', id: string, near: { x: number; z: number }, r: PlacedItem['r'] = 0) => {
     const m = itemById(id);
     if (!m) return;

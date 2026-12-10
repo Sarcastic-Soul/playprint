@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ROLES } from '../../pixel/palette';
 import { PICKABLE, type HouseKitId, type HouseSpec, type ItemModel } from '../types';
-import { FURNITURE, HOUSE_KITS, ITEMS, PROPS, buildHouse, itemById } from './index';
+import { FURNITURE, HOUSE_KITS, ITEMS, KEEPSAKES, PROPS, buildHouse, itemById } from './index';
 
-const ALL_ITEMS: ItemModel[] = [...PROPS, ...FURNITURE];
+const ALL_ITEMS: ItemModel[] = [...PROPS, ...FURNITURE, ...KEEPSAKES];
 const VALID_ITEM_ROLES = new Set<string>([...ROLES, 'accent']);
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
@@ -24,6 +24,9 @@ describe('items', () => {
       expect(ITEMS[id]).toBeDefined();
     }
     expect(itemById('nope')).toBeUndefined();
+    // keepsakes: 4 games x 3 levels, never in the normal catalog
+    expect(KEEPSAKES.map((k) => k.id).sort()).toEqual(['bomb', 'lock', 'pump', 'split'].flatMap((g) => [0, 1, 2].map((l) => `ks-${g}-${l}`)).sort());
+    expect([...PROPS, ...FURNITURE].some((m) => m.id.startsWith('ks-'))).toBe(false);
     expect(itemById('constructor')).toBeUndefined();
     expect(Object.keys(ITEMS).length).toBe(ids.length);
   });

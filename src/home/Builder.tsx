@@ -2,7 +2,7 @@
 // and furniture inside. The 3D view is the canvas; the panel holds the tabs,
 // the catalog and the tools for the selected item.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowArcLeft, ArrowClockwise, ArrowRight, Check, House, Couch, Tree, Trash, MagicWand, MagnifyingGlassPlus, MagnifyingGlassMinus } from '@phosphor-icons/react';
+import { ArrowArcLeft, ArrowClockwise, ArrowRight, Check, House, Couch, Tree, Trash, MagicWand, MagnifyingGlassPlus, Sparkle, MagnifyingGlassMinus } from '@phosphor-icons/react';
 import { hasBackend } from '../lib/hasBackend';
 import { applySuggestion, housePatch } from './aiPlace';
 import type { Role } from '../pixel/palette';
@@ -33,10 +33,12 @@ const AI_HINT: Record<Tab, string> = {
   inside: 'A cozy reading corner with lots of plants',
 };
 
-export function Builder({ land, world, design, onChange, onDone }: {
+export function Builder({ land, world, design, earned = [], onChange, onDone }: {
   land: Land;
   world: World;
   design: HomeDesign;
+  /** Keepsake ids this play earned (one per game). */
+  earned?: string[];
   onChange: (d: HomeDesign) => void;
   onDone: () => void;
 }) {
@@ -338,6 +340,26 @@ export function Builder({ land, world, design, onChange, onDone }: {
                 {tab === 'outside' ? 'Tap something to add it near your door.' : 'Tap furniture to add it to your room.'} Tap a placed thing to pick it, then tap a free spot or drag it to move it.
               </p>
               {note && <p className="note small" role="status">{note}</p>}
+              {tab === 'outside' && earned.length > 0 && (
+                <div className="keeps">
+                  <span className="tag"><Sparkle weight="fill" size={14} aria-hidden /> From your play</span>
+                  <p className="small soft">One keepsake per game, shaped by how you played. Visitors see what each one says about you.</p>
+                  <div className="catalog">
+                    {earned.map((id) => {
+                      const m = itemById(id);
+                      if (!m) return null;
+                      const at = design.outside.findIndex((p) => p.id === id);
+                      return (
+                        <button key={id} className={`cat-item ${at >= 0 ? 'placed' : ''}`} onClick={() => (at >= 0 ? (setSel({ where: 'outside', i: at }), setNote('')) : add(m))}>
+                          <Thumb model={m} biome={biome} />
+                          <span>{m.name}</span>
+                          <span className="small soft">{at >= 0 ? 'In your yard' : 'Put back'}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               <div className="catalog">
                 {(tab === 'outside' ? props : FURNITURE).map((m) => (
                   <button key={m.id} className="cat-item" onClick={() => add(m)}>

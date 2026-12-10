@@ -38,3 +38,10 @@
 .stat-bars b { text-align: right; }
 .stat-bar { height: 18px; border: 2px solid var(--ink); background: var(--paper); }
 .stat-bar i { display: block; height: 100%; background: var(--accent); }
+
+/* Keepsakes: one row per game, three levels each */
+.gal-keeps { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.gal-keep-row { display: grid; gap: 8px; }
+.gal-keep-row strong { font-size: 20px; text-transform: uppercase; }
+.gal-keep-row .gal-items { grid-template-columns: repeat(3, minmax(120px, 160px)); }
+@media (min-width: 900px) { .gal-keeps { grid-template-columns: repeat(2, 1fr); } }

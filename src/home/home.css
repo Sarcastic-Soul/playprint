@@ -85,3 +85,9 @@
 .ai-row input { flex: 1 1 auto; width: auto; min-width: 0; min-height: 44px; padding: 0 10px; font: inherit; color: var(--ink); background: var(--paper); border: var(--bw) solid var(--ink); }
 .ai-row input:disabled { opacity: 0.6; }
 .ai-row .btn { flex: none; width: auto; padding: 0 16px; }
+
+/* Keepsakes: earned by play, so their tags stand out */
+.item-tag.keep { background: var(--accent); font-weight: 700; z-index: 1; }
+.keeps { display: grid; gap: 6px; padding: 10px; margin-bottom: 12px; border: var(--bw) solid var(--ink); background: var(--paper-2); }
+.keeps .tag { display: inline-flex; align-items: center; gap: 6px; width: fit-content; background: var(--accent); color: var(--ink); }
+.keeps .cat-item.placed { background: var(--paper-3); }

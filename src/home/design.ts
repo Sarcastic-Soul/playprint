@@ -5,7 +5,7 @@
 // - turning a design into fine voxels for HomeStage,
 // - validateDesign() for the server.
 import type { Role } from '../pixel/palette';
-import { buildHouse, HOUSE_KITS, itemById } from './models';
+import { buildHouse, HOUSE_KITS, isKeepsake, itemById } from './models';
 import { FINE, LIMITS, PICKABLE, type BiomeId, type HomeDesign, type HouseBuild, type ItemModel, type Land, type PlacedItem, type VoxelRole } from './types';
 
 export interface FineVoxel {
@@ -240,10 +240,11 @@ const isRole = (v: unknown): v is Role => typeof v === 'string' && (PICKABLE as 
 
 /**
  * Check a design sent by a client. `offered` is the 3 biomes the run's play
- * suggested; `landFor` makes the land for a biome. Returns a clean copy (no
- * extra fields) or an error message.
+ * suggested; `landFor` makes the land for a biome; `earned` is the keepsake
+ * ids the verified run earned (any other keepsake is refused). Returns a clean
+ * copy (no extra fields) or an error message.
  */
-export function validateDesign(raw: unknown, offered: BiomeId[], landFor: (b: BiomeId) => Land): { design: HomeDesign } | { error: string } {
+export function validateDesign(raw: unknown, offered: BiomeId[], landFor: (b: BiomeId) => Land, earned: string[] = []): { design: HomeDesign } | { error: string } {
   const e = (error: string) => ({ error });
   if (!raw || typeof raw !== 'object') return e('Home: not an object');
   const d = raw as Partial<HomeDesign>;
@@ -255,11 +256,16 @@ export function validateDesign(raw: unknown, offered: BiomeId[], landFor: (b: Bi
   if (d.outside.length > LIMITS.outside || d.inside.length > LIMITS.inside) return e('Home: too many items');
   const clean: HomeDesign = { v: 1, biome: d.biome as BiomeId, house: { kit: hs.kit, wall: hs.wall, roof: hs.roof, trim: hs.trim }, outside: [], inside: [] };
   const ctx = makeCtx(landFor(clean.biome), clean);
+  const kept = new Set<string>();
   for (const where of ['outside', 'inside'] as const) {
     for (const p of d[where] as unknown[]) {
       const it = p as Partial<PlacedItem>;
       const m = typeof it?.id === 'string' ? itemById(it.id) : undefined;
       if (!m) return e(`Home: unknown item`);
+      if (isKeepsake(m.id)) {
+        if (where !== 'outside' || !earned.includes(m.id) || kept.has(m.id)) return e('Home: that keepsake was not earned by this play');
+        kept.add(m.id);
+      }
       if (![0, 1, 2, 3].includes(it.r as number)) return e('Home: bad turn');
       if (it.c !== undefined && !isRole(it.c)) return e('Home: bad color');
       if (!canPlace(ctx, where, m, it.x as number, it.z as number, it.r as number)) return e(`Home: ${m.name} cannot go there`);
@@ -294,8 +300,8 @@ const STARTER_OUTSIDE: Record<BiomeId, string[]> = {
 
 const STARTER_INSIDE = ['bed', 'rug', 'potted-plant'];
 
-/** A starting home for a land, so the builder never opens on an empty plot. */
-export function defaultDesign(land: Land): HomeDesign {
+/** A starting home for a land, so the builder never opens on an empty plot. Earned keepsakes go in the front yard. */
+export function defaultDesign(land: Land, earned: string[] = []): HomeDesign {
   const d: HomeDesign = { v: 1, biome: land.biome, house: { ...DEFAULT_HOUSE[land.biome] }, outside: [], inside: [] };
   const ctx = makeCtx(land, d);
   const front = doorFront(land);
@@ -314,5 +320,26 @@ export function defaultDesign(land: Land): HomeDesign {
     const spot = findSpot(ctx, 'inside', m, 0, near);
     if (spot) d.inside.push({ id, x: spot.x, z: spot.z, r: 0 });
   });
+  placeKeepsakes(land, d, earned);
   return d;
+}
+
+/** Add earned keepsakes that are not in the yard yet, in a row in front of the door. Returns how many fit. */
+export function placeKeepsakes(land: Land, d: HomeDesign, earned: string[]): number {
+  const f = doorFront(land);
+  const spots = [{ x: f.x - 5, z: f.z + 2 }, { x: f.x - 2, z: f.z + 3 }, { x: f.x + 2, z: f.z + 3 }, { x: f.x + 5, z: f.z + 2 }];
+  let n = 0;
+  earned.forEach((id, k) => {
+    const m = itemById(id);
+    if (!m || !isKeepsake(id) || d.outside.some((p) => p.id === id)) return;
+    const ctx = makeCtx(land, d);
+    const near = spots[k % spots.length];
+    const r = ([0, 1] as const).find((t) => findSpot(ctx, 'outside', m, t, near)) ?? 0;
+    const spot = findSpot(ctx, 'outside', m, r, near);
+    if (spot) {
+      d.outside.push({ id, x: spot.x, z: spot.z, r });
+      n++;
+    }
+  });
+  return n;
 }

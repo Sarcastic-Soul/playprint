@@ -7,6 +7,7 @@ import { scoreRun, type RunLog, type RunResult } from '../engine';
 import { PocketWorld } from '../world/PocketWorld';
 import { HomeView, type HomeViewHandle } from '../home/HomeView';
 import { BIOMES } from '../home/biomes';
+import { keepsakeLabel } from '../home/keepsakes';
 import type { HomeDesign } from '../home/types';
 import type { Stamp, Stamps } from '../lib/backend';
 import { cardsFor } from './cards';
@@ -179,7 +180,7 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
 
       <div className="result-world" ref={worldRef}>
         {home ? (
-          <HomeView ref={homeRef} params={result.portrait} seed={run.seed} design={home} ariaLabel={`${caption ? `${caption}. ` : ''}A home built on land picked by play.`} />
+          <HomeView ref={homeRef} params={result.portrait} seed={run.seed} design={home} itemLabel={(id) => keepsakeLabel(id, result.sayVsPlay)} ariaLabel={`${caption ? `${caption}. ` : ''}A home built on land picked by play. In the yard are keepsakes from each game.`} />
         ) : <PocketWorld params={result.portrait} built={ALL_BUILT} size="full" style={FILL} labels interactive ariaLabel={`Pocket world. ${cards.map((c) => `${c.game} built ${c.part}: ${c.band ?? 'no result'}`).join('. ')}.`} />}
       </div>
 

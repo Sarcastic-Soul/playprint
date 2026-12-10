@@ -12,6 +12,7 @@ import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { ENGINE_VERSION, InvalidLogError, scoreRun, type RunLog } from '../../../src/engine/index';
 import { suggestBiomes } from '../../../src/home/biomes';
 import { validateDesign } from '../../../src/home/design';
+import { earnedKeepsakes } from '../../../src/home/keepsakes';
 import { generateLand } from '../../../src/home/land';
 import type { HomeDesign } from '../../../src/home/types';
 
@@ -100,7 +101,8 @@ export const handler = async (event: { arguments: Args }): Promise<Out> => {
       return fail('Home is not valid JSON');
     }
     const offered = suggestBiomes(result.portrait).map((o) => o.id);
-    const checked = validateDesign(parsed, offered, (b) => generateLand(result.portrait, b, log.seed).land);
+    // keepsakes must match this run's verified play levels
+    const checked = validateDesign(parsed, offered, (b) => generateLand(result.portrait, b, log.seed).land, earnedKeepsakes(result.sayVsPlay));
     if ('error' in checked) return fail(checked.error);
     home = checked.design;
   }

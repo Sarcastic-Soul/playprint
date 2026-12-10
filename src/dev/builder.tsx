@@ -6,6 +6,7 @@ import { Builder } from '../home/Builder';
 import { defaultDesign } from '../home/design';
 import { generateLand } from '../home/land';
 import { LandPick } from '../home/LandPick';
+import { showcaseKeepsakes } from '../home/showcase';
 import type { BiomeId, HomeDesign } from '../home/types';
 import '../app/app.css';
 import '../wide.css';
@@ -18,9 +19,9 @@ const SEED = q.get('seed') ?? 'dev';
 export default function BuilderPreview() {
   const [home, setHome] = useState<HomeDesign | null>(() => {
     const b = q.get('biome') as BiomeId | null;
-    return b ? defaultDesign(generateLand(PARAMS, b, SEED).land) : null;
+    return b ? defaultDesign(generateLand(PARAMS, b, SEED).land, showcaseKeepsakes(b)) : null;
   });
   const made = useMemo(() => (home ? generateLand(PARAMS, home.biome, SEED) : null), [home?.biome]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!home || !made) return <LandPick params={PARAMS} seed={SEED} onPick={(b) => setHome(defaultDesign(generateLand(PARAMS, b, SEED).land))} />;
-  return <Builder land={made.land} world={made.world} design={home} onChange={setHome} onDone={() => console.log('done', JSON.stringify(home))} />;
+  if (!home || !made) return <LandPick params={PARAMS} seed={SEED} onPick={(b) => setHome(defaultDesign(generateLand(PARAMS, b, SEED).land, showcaseKeepsakes(b)))} />;
+  return <Builder land={made.land} world={made.world} design={home} earned={showcaseKeepsakes(home.biome)} onChange={setHome} onDone={() => console.log('done', JSON.stringify(home))} />;
 }
