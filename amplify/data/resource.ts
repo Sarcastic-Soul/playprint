@@ -22,6 +22,8 @@ const schema = a.schema({
       stamps: a.json(),
       /** The owner chose to list this home in the town (random visits). */
       listed: a.boolean(),
+      /** A group code (cs101) the owner added this home to, or none. */
+      group: a.string(),
     })
     .authorization((allow) => [allow.publicApiKey().to(['get'])]),
 
@@ -53,6 +55,8 @@ const schema = a.schema({
     upload: a.json(),
     /** Secret for removeHome; the browser keeps it, the server stores only its hash. */
     ownerKey: a.string(),
+    /** The group the home was added to (null if none, or the name was refused). */
+    group: a.string(),
   }),
 
   DeleteResult: a.customType({
@@ -89,6 +93,7 @@ const schema = a.schema({
       shown: a.boolean().array(),
       home: a.json(),
       listed: a.boolean(),
+      group: a.string(),
     })
     .returns(a.ref('SubmitResult'))
     .handler(a.handler.function(submitRun))

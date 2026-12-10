@@ -94,3 +94,17 @@ describe('submit-run', () => {
     expect(out).toEqual({ id: null, verified: false, error: 'Saving is paused right now' });
   });
 });
+
+describe('groups', async () => {
+  const { groupFor } = await import('./handler');
+  it('accepts a clean code for a home, and refuses the demo group, rude codes and worlds without a home', () => {
+    expect(groupFor('CS 101', {})).toBe('cs-101');
+    expect(groupFor('team-otters', {})).toBe('team-otters');
+    expect(groupFor('demo', {})).toBeNull();
+    expect(groupFor('sh1t-club', {})).toBeNull();
+    expect(groupFor('cs101', null)).toBeNull();
+    expect(groupFor('a', {})).toBeNull();
+    expect(groupFor('x'.repeat(30), {})).toBeNull();
+    expect(groupFor('--', {})).toBeNull();
+  });
+});

@@ -6,7 +6,7 @@ vi.mock('@aws-sdk/lib-dynamodb', () => ({
   DynamoDBDocumentClient: { from: () => ({ send: async (cmd: { input: Record<string, unknown> }) => { sent.push(cmd); return {}; } }) },
   UpdateCommand: class { constructor(public input: unknown) {} },
 }));
-const { handler, tally, newTownIds } = await import('./handler');
+const { handler, tally, newTownIds, newGroupIds } = await import('./handler');
 
 const rec = (eventName: 'INSERT' | 'MODIFY', now: object, old?: object) => ({ eventName, dynamodb: { NewImage: marshall(now), ...(old ? { OldImage: marshall(old) } : {}) } });
 
@@ -20,6 +20,18 @@ describe('run-stats', () => {
       rec('MODIFY', { id: 'a', caption: 'x' }, { id: 'a', caption: 'y' }),
     ]);
     expect(t).toEqual({ runs: 3, homes: 2, beach: 1, stamps: 1 });
+  });
+
+  it('collects new group homes by code, ignoring bad codes and homeless runs', () => {
+    const g = newGroupIds([
+      rec('INSERT', { id: 'a', group: 'cs101', home: { biome: 'beach' } }),
+      rec('INSERT', { id: 'b', group: 'cs101', home: { biome: 'snow' } }),
+      rec('INSERT', { id: 'c', group: 'team-x', home: { biome: 'snow' } }),
+      rec('INSERT', { id: 'd', group: 'cs101' }),
+      rec('INSERT', { id: 'e', group: 'NO WAY!!', home: { biome: 'snow' } }),
+      rec('MODIFY', { id: 'a', group: 'cs101', home: {} }, { id: 'a', group: 'cs101', home: {} }),
+    ]);
+    expect(Object.fromEntries(g)).toEqual({ cs101: ['a', 'b'], 'team-x': ['c'] });
   });
 
   it('counts guesses apart from stamps (they share the counter map)', () => {

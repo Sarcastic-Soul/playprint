@@ -1,7 +1,8 @@
 // The whole ~90 s flow: home -> notice + Say sliders -> 4 games, each
 // followed by a card where the world grows -> finish and share.
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Eye, LockKey, Play, ChartBar, Shuffle, SquaresFour } from '@phosphor-icons/react';
+import { ArrowRight, Eye, LockKey, Play, ChartBar, Shuffle, SquaresFour, UsersThree } from '@phosphor-icons/react';
+import { cleanGroup } from '../lib/groupCode';
 import {
   ENGINE_VERSION, SAY_PROMPTS, portraitParams, sayVsPlayPartial, scoreBombSquad, scorePumpIt, scoreRun, scoreSplitPot, scoreStuckLock,
   type RunLog, type SayRatings, type Scores, type Trait,
@@ -51,7 +52,19 @@ function newSeed(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : String(Math.random()).slice(2);
 }
 
+/** A group joined from its page (?join=cs101), kept for this tab so the share step can offer it. */
+function joinedGroup(): string | null {
+  const fromUrl = cleanGroup(new URLSearchParams(window.location.search).get('join'));
+  try {
+    if (fromUrl) sessionStorage.setItem('pp-join', fromUrl);
+    return cleanGroup(sessionStorage.getItem('pp-join'));
+  } catch {
+    return fromUrl;
+  }
+}
+
 export function Flow() {
+  const [joining] = useState(joinedGroup);
   const [step, setStep] = useState<Step>(() => {
     const q = new URLSearchParams(window.location.search);
     if (q.get('w')) return { kind: 'shared', id: q.get('w')! };
@@ -100,6 +113,9 @@ export function Flow() {
           <span className="sticker display">90<small>sec</small></span>
         </div>
         <div className="home-body">
+          {joining && (
+            <p className="join-banner"><UsersThree weight="bold" size={20} aria-hidden /> <span>Joining <b>{joining}</b>. Play, build your home, and it goes on the group page.</span></p>
+          )}
           <p className="lede">
             New class, team or group chat? Skip the bio. Rate yourself, play 4 tiny games, and your play picks your island and leaves a keepsake from each game in your yard. Build the house, send the link, and friends visit to see what your play said about you.
           </p>
@@ -111,6 +127,9 @@ export function Flow() {
           </button>
           <a className="link" href="?town">
             <Shuffle weight="bold" size={18} aria-hidden /> Visit the town
+          </a>
+          <a className="link" href="?g=">
+            <UsersThree weight="bold" size={18} aria-hidden /> Start a group for your class or team
           </a>
           <a className="link" href="?gallery">
             <SquaresFour weight="bold" size={18} aria-hidden /> See every land, house and item

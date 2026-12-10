@@ -169,3 +169,7 @@
 .guess-verdict { margin: 0; font-weight: 600; }
 .guess-verdict.right { text-decoration: underline var(--accent) 3px; text-underline-offset: 4px; }
 .guess-stat { margin: 6px 0 0; font-weight: 600; }
+.join-banner { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 10px; padding: 10px 12px; background: var(--paper-3); border: 3px solid var(--ink); box-shadow: inset 6px 0 0 var(--accent); padding-left: 16px; }
+.group-field { margin-top: 6px; }
+.group-field input { font-size: 22px; }
+.group-field .small { display: block; margin-top: 4px; }

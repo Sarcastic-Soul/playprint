@@ -2,7 +2,8 @@
 // cards to show, then shares a link. The example result and a world opened
 // from a share link use the same screen in read-only modes.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowCounterClockwise, CheckCircle, DownloadSimple, PencilSimple, ShareNetwork, Shuffle, Sparkle, Trash } from '@phosphor-icons/react';
+import { ArrowCounterClockwise, CheckCircle, DownloadSimple, PencilSimple, ShareNetwork, Shuffle, Sparkle, Trash, UsersThree } from '@phosphor-icons/react';
+import { cleanGroup } from '../lib/groupCode';
 import { scoreRun, type RunLog, type RunResult } from '../engine';
 import { PocketWorld } from '../world/PocketWorld';
 import { HomeView, type HomeViewHandle } from '../home/HomeView';
@@ -107,6 +108,9 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
   const [busy, setBusy] = useState(false);
   const saved = useRef<{ key: string; id: string } | null>(null);
   const [listed, setListed] = useState(false);
+  // a group code: prefilled when the player came from a group's page
+  const [group, setGroup] = useState(() => { try { return sessionStorage.getItem('pp-join') ?? ''; } catch { return ''; } });
+  const [savedGroup, setSavedGroup] = useState<string | null>(null);
   const worldRef = useRef<HTMLDivElement>(null);
   const homeRef = useRef<HomeViewHandle>(null);
 
@@ -123,15 +127,17 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
   const shareUrl = async (): Promise<string> => {
     const base = window.location.origin + window.location.pathname;
     if (mode.kind !== 'own') return base + (mode.kind === 'example' ? (mode.sample ? `?sample=${mode.sample}` : '?example') : window.location.search);
-    const key = JSON.stringify([caption, shown, home, listed]);
+    const key = JSON.stringify([caption, shown, home, listed, cleanGroup(group)]);
     if (saved.current?.key === key) return linkFor(saved.current.id);
     const { saveRun, uploadPreview } = await import('../lib/backend');
-    const res = await saveRun(run, caption, shown, home, listed);
+    const res = await saveRun(run, caption, shown, home, listed, home ? cleanGroup(group) : null);
     if ('error' in res) {
       setStatus(`${res.error}. Sharing a link to the app instead.`);
       return base;
     }
     saved.current = { key, id: res.id };
+    setSavedGroup(res.group);
+    if (!res.group && home && cleanGroup(group)) setStatus('That group name cannot be used, so your home was shared without a group.');
     setLiveId(res.id);
     // the preview picture goes up before the link is handed out, so the
     // first chat app to fetch it already sees this home
@@ -371,6 +377,13 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
                 <span className="soft small">Anyone can then visit it at random. Off by default: only people with your link can see it.</span>
               </label>
             )}
+            {home && mode.kind === 'own' && (
+              <label className="caption group-field">
+                <span className="tag"><UsersThree weight="bold" size={14} aria-hidden /> Group (optional)</span>
+                <input value={group} maxLength={24} placeholder="cs101" onChange={(e) => setGroup(e.target.value)} aria-describedby="group-help" />
+                <span id="group-help" className="soft small">Your class or team's code. Your home goes on that group's page, which anyone with the group link can see.</span>
+              </label>
+            )}
             <button className="btn" onClick={share} disabled={busy} aria-busy={busy}>
               <ShareNetwork weight="bold" size={24} aria-hidden /> {busy ? 'Saving...' : 'Share'}
             </button>
@@ -381,6 +394,9 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
           <button className={`btn alt small danger ${confirmDelete ? 'armed' : ''}`} onClick={removeHome} disabled={busy}>
             <Trash weight="bold" size={20} aria-hidden /> {confirmDelete ? 'Tap again to delete for good' : 'Delete my home'}
           </button>
+        )}
+        {savedGroup && (
+          <a className="btn alt small" href={`./?g=${savedGroup}`}><UsersThree weight="bold" size={20} aria-hidden /> See group {savedGroup}</a>
         )}
         <p className="small soft" role="status" aria-live="polite">{status}</p>
       </div>

@@ -16,7 +16,7 @@ vi.mock('@aws-sdk/lib-dynamodb', () => {
       if (c.kind === 'get') return { Item: db[id] };
       if (c.kind === 'del') { delete db[id]; return {}; }
       const i = Number(/town\[(\d+)\]/.exec(c.input.UpdateExpression as string)![1]);
-      (db.town.town as string[]).splice(i, 1);
+      (db[id].town as string[]).splice(i, 1);
       return {};
     } }) },
   };
@@ -32,8 +32,9 @@ describe('delete-run', () => {
   beforeEach(() => {
     for (const k of Object.keys(db)) delete db[k];
     s3Deleted.length = 0;
-    db.abcdefghjk = { id: 'abcdefghjk', ownerHash: hash, listed: true };
+    db.abcdefghjk = { id: 'abcdefghjk', ownerHash: hash, listed: true, group: 'cs101' };
     db.town = { id: 'town', town: ['zzzzzzzzzz', 'abcdefghjk', 'yyyyyyyyyy'] };
+    db['group-cs101'] = { id: 'group-cs101', town: ['abcdefghjk', 'qqqqqqqqqq'] };
   });
 
   it('deletes the home, its picture and its town entry for the owner', async () => {
@@ -41,6 +42,7 @@ describe('delete-run', () => {
     expect(db.abcdefghjk).toBeUndefined();
     expect(s3Deleted).toEqual(['og/abcdefghjk.png']);
     expect(db.town.town).toEqual(['zzzzzzzzzz', 'yyyyyyyyyy']);
+    expect(db['group-cs101'].town).toEqual(['qqqqqqqqqq']);
   });
 
   it('refuses a wrong key, a missing home and bad input, and changes nothing', async () => {

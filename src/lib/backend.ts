@@ -1,6 +1,7 @@
 // Talks to the Amplify backend. Imported lazily (only when sharing or opening
 // a shared link) so the first screen stays light. Works without a backend:
 // if amplify_outputs.json is missing (local dev, tests), calls return null.
+import { groupListId } from './groupCode';
 import type { RunLog, RunResult } from '../engine';
 import type { Schema } from '../../amplify/data/resource';
 import type { HomeDesign } from '../home/types';
@@ -68,16 +69,16 @@ export function readStamps(v: unknown): Stamps {
 export interface Upload { url: string; fields: Record<string, string> }
 
 /** Verify and store a run. Returns its share id (and a preview upload slot), or an error message. */
-export async function saveRun(log: RunLog, caption: string, shown: boolean[], home?: HomeDesign | null, listed = false): Promise<{ id: string; upload: Upload | null } | { error: string }> {
+export async function saveRun(log: RunLog, caption: string, shown: boolean[], home?: HomeDesign | null, listed = false, group: string | null = null): Promise<{ id: string; upload: Upload | null; group: string | null } | { error: string }> {
   const c = await client();
   if (!c) return { error: 'Sharing is not set up in this build' };
   try {
-    const { data, errors } = await c.mutations.submitRun({ log: JSON.stringify(log), caption, shown, home: home ? JSON.stringify(home) : undefined, listed });
+    const { data, errors } = await c.mutations.submitRun({ log: JSON.stringify(log), caption, shown, home: home ? JSON.stringify(home) : undefined, listed, group: group ?? undefined });
     if (errors?.length) return { error: errors[0].message };
     if (!data?.verified || !data.id) return { error: data?.error ?? 'Could not save your world' };
     const up = data.upload ? parse<Upload | null>(data.upload) : null;
     if (data.ownerKey) rememberOwner(data.id, data.ownerKey);
-    return { id: data.id, upload: up && typeof up.url === 'string' ? up : null };
+    return { id: data.id, upload: up && typeof up.url === 'string' ? up : null, group: data.group ?? null };
   } catch {
     return { error: 'Could not reach the server' };
   }
@@ -223,6 +224,18 @@ export async function getTown(): Promise<string[]> {
   if (!c) return [];
   try {
     const { data } = await c.models.Stats.get({ id: 'town' });
+    return (data?.town ?? []).filter((x): x is string => typeof x === 'string').reverse();
+  } catch {
+    return [];
+  }
+}
+
+/** Ids of the homes in a group, newest first. */
+export async function getGroup(code: string): Promise<string[]> {
+  const c = await client();
+  if (!c) return [];
+  try {
+    const { data } = await c.models.Stats.get({ id: groupListId(code) });
     return (data?.town ?? []).filter((x): x is string => typeof x === 'string').reverse();
   } catch {
     return [];

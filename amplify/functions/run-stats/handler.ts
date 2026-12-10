@@ -4,6 +4,7 @@ import { DynamoDBClient, type AttributeValue } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { BIOME_IDS } from '../../../src/home/biomes';
+import { GROUP_MAX, cleanGroup, groupListId } from '../../../src/lib/groupCode';
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -53,21 +54,37 @@ export function tally(records: StreamRecord[]): Record<string, number> {
   return t;
 }
 
+/** New homes added to a group, by group code. */
+export function newGroupIds(records: StreamRecord[]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const r of records) {
+    if (r.eventName !== 'INSERT' || !r.dynamodb?.NewImage) continue;
+    const now = unmarshall(r.dynamodb.NewImage);
+    const g = cleanGroup(now.group);
+    if (!g || typeof now.id !== 'string' || !now.home) continue;
+    out.set(g, [...(out.get(g) ?? []), now.id]);
+  }
+  return out;
+}
+
+/** Append ids to a list kept on a Stats item (the town, or a group), up to a cap. */
+async function appendTo(listId: string, ids: string[], max: number): Promise<void> {
+  await ddb.send(new UpdateCommand({
+    TableName: process.env.STATS_TABLE_NAME,
+    Key: { id: listId },
+    UpdateExpression: 'SET town = list_append(if_not_exists(town, :none), :ids), createdAt = if_not_exists(createdAt, :now), updatedAt = :now, #t = :t',
+    ConditionExpression: 'attribute_not_exists(town) OR size(town) < :max',
+    ExpressionAttributeNames: { '#t': '__typename' },
+    ExpressionAttributeValues: { ':none': [], ':ids': ids, ':now': new Date().toISOString(), ':t': 'Stats', ':max': max },
+  })).catch((e: { name?: string }) => {
+    if (e.name !== 'ConditionalCheckFailedException') throw e; // full: stop adding
+  });
+}
+
 export async function handler(event: { Records?: StreamRecord[] }): Promise<void> {
   const town = newTownIds(event.Records ?? []);
-  if (town.length) {
-    const now = new Date().toISOString();
-    await ddb.send(new UpdateCommand({
-      TableName: process.env.STATS_TABLE_NAME,
-      Key: { id: 'town' },
-      UpdateExpression: 'SET town = list_append(if_not_exists(town, :none), :ids), createdAt = if_not_exists(createdAt, :now), updatedAt = :now, #t = :t',
-      ConditionExpression: 'attribute_not_exists(town) OR size(town) < :max',
-      ExpressionAttributeNames: { '#t': '__typename' },
-      ExpressionAttributeValues: { ':none': [], ':ids': town, ':now': now, ':t': 'Stats', ':max': TOWN_MAX },
-    })).catch((e: { name?: string }) => {
-      if (e.name !== 'ConditionalCheckFailedException') throw e; // full: stop listing
-    });
-  }
+  if (town.length) await appendTo('town', town, TOWN_MAX);
+  for (const [g, ids] of newGroupIds(event.Records ?? [])) await appendTo(groupListId(g), ids, GROUP_MAX);
   const t = tally(event.Records ?? []);
   const keys = Object.keys(t);
   if (!keys.length) return;
