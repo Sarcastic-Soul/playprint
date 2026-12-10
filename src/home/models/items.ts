@@ -8,6 +8,7 @@
 // - Furniture is at most 8 fine voxels tall (the walls are 9).
 // - Roles: umber = dark wood and soil, honey = light wood and sand,
 //   cream = white, clay = red, sage and moss = greens, sea = blue and water.
+import { STAMP_ITEMS } from './stamps';
 import type { BiomeId, ItemKind, ItemModel } from '../types';
 import type { Role } from '../../pixel/palette';
 import { Vox, finalizeItem, type ItemSpec } from './vox';
@@ -558,7 +559,7 @@ export const FURNITURE: ItemModel[] = [
 
 // ============================================================== lookup
 
-export const ITEMS: Record<string, ItemModel> = Object.fromEntries([...PROPS, ...FURNITURE, ...KEEPSAKES].map((m) => [m.id, m]));
+export const ITEMS: Record<string, ItemModel> = Object.fromEntries([...PROPS, ...FURNITURE, ...KEEPSAKES, ...STAMP_ITEMS].map((m) => [m.id, m]));
 
 export function itemById(id: string): ItemModel | undefined {
   return Object.hasOwn(ITEMS, id) ? ITEMS[id] : undefined;

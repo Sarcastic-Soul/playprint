@@ -98,3 +98,4 @@
 }
 @keyframes focus-bob { to { transform: translate(-50%, calc(-100% - 30px)) rotate(45deg); } }
 @media (prefers-reduced-motion: reduce) { .item-tag.focus { animation: none; } }
+.item-tag.visits { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); font-weight: 700; z-index: 1; }

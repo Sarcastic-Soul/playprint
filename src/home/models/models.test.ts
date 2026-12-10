@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ROLES } from '../../pixel/palette';
 import { PICKABLE, type HouseKitId, type HouseSpec, type ItemModel } from '../types';
-import { FURNITURE, HOUSE_KITS, ITEMS, KEEPSAKES, PROPS, buildHouse, itemById } from './index';
+import { FURNITURE, HOUSE_KITS, ITEMS, KEEPSAKES, PROPS, STAMP_ITEMS, buildHouse, itemById } from './index';
 
-const ALL_ITEMS: ItemModel[] = [...PROPS, ...FURNITURE, ...KEEPSAKES];
+const ALL_ITEMS: ItemModel[] = [...PROPS, ...FURNITURE, ...KEEPSAKES, ...STAMP_ITEMS];
 const VALID_ITEM_ROLES = new Set<string>([...ROLES, 'accent']);
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 

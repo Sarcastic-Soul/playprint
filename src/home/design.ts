@@ -5,7 +5,7 @@
 // - turning a design into fine voxels for HomeStage,
 // - validateDesign() for the server.
 import type { Role } from '../pixel/palette';
-import { buildHouse, HOUSE_KITS, isKeepsake, itemById } from './models';
+import { buildHouse, HOUSE_KITS, isKeepsake, isStampItem, itemById, stampItemId, STAMP_KINDS, type StampKind } from './models';
 import { FINE, LIMITS, PICKABLE, type BiomeId, type HomeDesign, type HouseBuild, type ItemModel, type Land, type PlacedItem, type VoxelRole } from './types';
 
 export interface FineVoxel {
@@ -261,7 +261,7 @@ export function validateDesign(raw: unknown, offered: BiomeId[], landFor: (b: Bi
     for (const p of d[where] as unknown[]) {
       const it = p as Partial<PlacedItem>;
       const m = typeof it?.id === 'string' ? itemById(it.id) : undefined;
-      if (!m) return e(`Home: unknown item`);
+      if (!m || isStampItem(m.id)) return e(`Home: unknown item`);
       if (isKeepsake(m.id)) {
         if (where !== 'outside' || !earned.includes(m.id) || kept.has(m.id)) return e('Home: that keepsake was not earned by this play');
         kept.add(m.id);
@@ -342,4 +342,43 @@ export function placeKeepsakes(land: Land, d: HomeDesign, earned: string[]): num
     }
   });
   return n;
+}
+
+/** Most visitor stamps drawn by one door. */
+export const STAMPS_SHOWN = 10;
+
+/**
+ * Which stamp objects to draw for a tally: one per stamp, taking turns
+ * between kinds so a mix shows, up to `max`.
+ */
+export function stampOrder(counts: Partial<Record<StampKind, number>>, max = STAMPS_SHOWN): StampKind[] {
+  const left = Object.fromEntries(STAMP_KINDS.map((k) => [k, Math.max(0, Math.floor(counts[k] ?? 0))])) as Record<StampKind, number>;
+  const out: StampKind[] = [];
+  while (out.length < max && STAMP_KINDS.some((k) => left[k] > 0)) {
+    for (const k of STAMP_KINDS) {
+      if (out.length < max && left[k] > 0) {
+        out.push(k);
+        left[k]--;
+      }
+    }
+  }
+  return out;
+}
+
+/** A copy of the design with visitor stamps by the door, for drawing only (never saved). */
+export function withStamps(land: Land, d: HomeDesign, counts: Partial<Record<StampKind, number>> | null | undefined): HomeDesign {
+  const kinds = counts ? stampOrder(counts) : [];
+  if (!kinds.length) return d;
+  const out: HomeDesign = { ...d, outside: [...d.outside] };
+  const f = doorFront(land);
+  // either side of the path to the door, working outwards
+  const near = [[-2, 1], [2, 1], [-4, 0], [4, 0], [-2, 4], [2, 4], [-5, 3], [5, 3], [-7, 1], [7, 1]];
+  kinds.forEach((k, i) => {
+    const m = itemById(stampItemId(k));
+    if (!m) return;
+    const [dx, dz] = near[i % near.length];
+    const spot = findSpot(makeCtx(land, out), 'outside', m, 0, { x: f.x + dx, z: f.z + dz });
+    if (spot) out.outside.push({ id: m.id, x: spot.x, z: spot.z, r: 0 });
+  });
+  return out;
 }

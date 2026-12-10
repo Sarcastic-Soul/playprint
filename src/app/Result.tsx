@@ -294,7 +294,7 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
 
       <div className="result-world" ref={worldRef}>
         {home ? (
-          <HomeView ref={homeRef} params={result.portrait} seed={run.seed} design={home} reveal={revealUpTo} revealFocus={!(guessing && revealStep !== null && revealStep >= 0 && picks[revealStep] === undefined)} itemLabel={(id) => keepsakeLabel(id, result.sayVsPlay.map((g, i) => (shown[i] ? g : null)))} ariaLabel={`${caption ? `${caption}. ` : ''}A home built on land picked by play. In the yard are keepsakes from each game.`} />
+          <HomeView ref={homeRef} params={result.portrait} seed={run.seed} design={home} stamps={shownStamps} reveal={revealUpTo} revealFocus={!(guessing && revealStep !== null && revealStep >= 0 && picks[revealStep] === undefined)} itemLabel={(id) => keepsakeLabel(id, result.sayVsPlay.map((g, i) => (shown[i] ? g : null)))} ariaLabel={`${caption ? `${caption}. ` : ''}A home built on land picked by play. In the yard are keepsakes from each game.`} />
         ) : <PocketWorld params={result.portrait} built={ALL_BUILT} size="full" style={FILL} labels interactive ariaLabel={`Pocket world. ${cards.map((c) => `${c.game} built ${c.part}: ${c.band ?? 'no result'}`).join('. ')}.`} />}
         {home && revealStep !== null && (
           <RevealPanel key={revealStep} lines={summary} step={revealStep} who={who} onNext={nextReveal} onSkip={endReveal}
@@ -321,7 +321,7 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
               )
             ))}
           </div>
-          {!readOnly && <p className="small soft">Send the link to friends. Their stamps show up here as they leave them.</p>}
+          <p className="small soft">{readOnly ? 'Your stamp also shows up by their front door.' : 'Send the link to friends. Each stamp they leave shows up by your front door, live.'}</p>
           {guesses && guesses.guessers > 0 && guesses.asked > 0 && (
             <p className="guess-stat small">
               {readOnly

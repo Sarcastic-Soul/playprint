@@ -5,11 +5,11 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState }
 import { Armchair, GlobeHemisphereWest, HouseLine } from '@phosphor-icons/react';
 import type { PortraitParams } from '../engine/profile';
 import { BIOMES } from './biomes';
-import { makeCtx, toScene } from './design';
+import { makeCtx, toScene, withStamps } from './design';
 import { HomeCanvas } from './HomeCanvas';
 import type { HomeStage } from './HomeStage';
 import { generateLand } from './land';
-import { isKeepsake, itemById } from './models';
+import { isKeepsake, isStampItem, itemById, type StampKind } from './models';
 import type { HomeDesign } from './types';
 import './home.css';
 
@@ -44,16 +44,18 @@ export const HomeView = forwardRef<HomeViewHandle, {
   reveal?: number;
   /** Point at the newest keepsake during the reveal (off while a visitor is still guessing). */
   revealFocus?: boolean;
-}>(function HomeView({ params, seed, design: full, ariaLabel, start = 'home', compact = false, itemLabel, controls = true, reveal, revealFocus = true }, ref) {
+  /** Visitor stamps to draw by the door (live counts; never part of the saved design). */
+  stamps?: Partial<Record<StampKind, number>> | null;
+}>(function HomeView({ params, seed, design: full, ariaLabel, start = 'home', compact = false, itemLabel, controls = true, reveal, revealFocus = true, stamps }, ref) {
   const stage = useRef<HomeStage | null>(null);
   const [mode, setMode] = useState<HomeViewMode>(start);
   const revealing = reveal !== undefined;
   const [focusKey, setFocusKey] = useState<string | null>(null);
+  const made = useMemo(() => generateLand(params, full.biome, seed), [params, full.biome, seed]);
   const design = useMemo(
-    () => (revealing ? { ...full, outside: full.outside.filter((p) => !isKeepsake(p.id) || gameOf(p.id) < reveal) } : full),
-    [full, revealing, reveal],
+    () => withStamps(made.land, revealing ? { ...full, outside: full.outside.filter((p) => !isKeepsake(p.id) || gameOf(p.id) < reveal) } : full, stamps),
+    [made, full, revealing, reveal, stamps],
   );
-  const made = useMemo(() => generateLand(params, design.biome, seed), [params, design.biome, seed]);
   const scene = useMemo(() => toScene(makeCtx(made.land, design)), [made, design]);
   // during the reveal: face the yard and lift the keepsake that just arrived
   // and come in a little closer while it runs
@@ -83,14 +85,17 @@ export const HomeView = forwardRef<HomeViewHandle, {
     const [where, i] = key.split(':');
     return (where === 'inside' ? design.inside : design.outside)[Number(i)]?.id ?? '';
   };
-  const yardTags = mode === 'home' && !compact && design.outside.some((p) => isKeepsake(p.id));
+  // the visitor stamps share one tag, on the first of them
+  const firstStamp = design.outside.findIndex((p) => isStampItem(p.id));
+  const stampTotal = stamps ? Object.values(stamps).reduce((a, n) => a + (n ?? 0), 0) : 0;
+  const yardTags = mode === 'home' && !compact && (firstStamp >= 0 || design.outside.some((p) => isKeepsake(p.id)));
   useEffect(() => {
     if (mode !== 'inside' && !yardTags) return;
     let raf = 0;
     let last = '';
     const tick = () => {
       // during the reveal only the newest keepsake gets a tag
-      const raw = mode === 'inside' ? stage.current?.itemLabels('inside:') : stage.current?.itemLabels('outside:').filter((t) => (revealing ? t.key === focusKey : isKeepsake(idAt(t.key))));
+      const raw = mode === 'inside' ? stage.current?.itemLabels('inside:') : stage.current?.itemLabels('outside:').filter((t) => (revealing ? t.key === focusKey : isKeepsake(idAt(t.key)) || t.key === `outside:${firstStamp}`));
       const next = (raw ?? []).map((t) => ({ ...t, x: Math.round(t.x), y: Math.round(t.y) }));
       const sig = JSON.stringify(next);
       if (sig !== last) {
@@ -104,8 +109,10 @@ export const HomeView = forwardRef<HomeViewHandle, {
       cancelAnimationFrame(raf);
       setTags([]);
     };
-  }, [mode, scene, yardTags, revealing, focusKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const tagName = (key: string) => itemLabel?.(idAt(key)) ?? itemById(idAt(key))?.name ?? '';
+  }, [mode, scene, yardTags, revealing, focusKey, firstStamp]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tagName = (key: string) => (isStampItem(idAt(key))
+    ? `${stampTotal} ${stampTotal === 1 ? 'visitor stamp' : 'visitor stamps'}`
+    : itemLabel?.(idAt(key)) ?? itemById(idAt(key))?.name ?? '');
   // Nudge tags up so none overlap (rough box from the name length).
   const placed = useMemo(() => {
     const boxes: { x0: number; x1: number; y: number }[] = [];
@@ -151,7 +158,7 @@ export const HomeView = forwardRef<HomeViewHandle, {
       {(mode === 'inside' || yardTags) && (
         <ul className="item-tags" aria-label={mode === 'inside' ? 'In this room' : 'Keepsakes from the play'}>
           {placed.map((t) => (
-            <li key={t.key} className={`item-tag ${isKeepsake(idAt(t.key)) ? 'keep' : ''} ${revealing ? 'focus' : ''}`} style={{ left: t.x, top: t.y }}>{revealing ? '' : tagName(t.key)}</li>
+            <li key={t.key} className={`item-tag ${isKeepsake(idAt(t.key)) ? 'keep' : ''} ${isStampItem(idAt(t.key)) ? 'visits' : ''} ${revealing ? 'focus' : ''}`} style={{ left: t.x, top: t.y }}>{revealing ? '' : tagName(t.key)}</li>
           ))}
         </ul>
       )}
