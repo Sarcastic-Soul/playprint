@@ -2,6 +2,7 @@
 // trial i is on screen from trialOnsets().onsets[i] for trialDuration(i) ms
 // after the Start tap. A frame loop of our own swaps items and draws in the
 // same frame, so a new item is on the very next paint.
+import { sfx } from '../../lib/sound';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bomb, Cherries, HandTap, Play } from '@phosphor-icons/react';
 import { TRIALS, type TapEvent } from '../../engine';
@@ -107,7 +108,11 @@ export function BombSquad({ onDone }: BombSquadProps) {
     if (fb === 'puff') {
       setFlash((n) => n + 1);
       buzz([30, 30, 20]);
-    } else buzz(8);
+      sfx.bomb();
+    } else {
+      buzz(8);
+      sfx.tap();
+    }
   }, []);
 
   // The scene lives in a canvas we create, so unmounting frees WebGL.

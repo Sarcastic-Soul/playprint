@@ -1,6 +1,7 @@
 // The home builder: pick a house kit and colors, then place things outside
 // and furniture inside. The 3D view is the canvas; the panel holds the tabs,
 // the catalog and the tools for the selected item.
+import { sfx } from '../lib/sound';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowArcLeft, ArrowClockwise, ArrowRight, Check, House, Couch, Tree, Trash, MagicWand, MagnifyingGlassPlus, Sparkle, MagnifyingGlassMinus } from '@phosphor-icons/react';
 import { hasBackend } from '../lib/hasBackend';
@@ -81,6 +82,7 @@ export function Builder({ land, world, design, earned = [], onChange, onDone }: 
   const add = (m: ItemModel) => {
     const w: Where = m.kind === 'prop' ? 'outside' : 'inside';
     const cur = list(design, w);
+    if (cur.length < LIMITS[w]) sfx.place();
     if (cur.length >= LIMITS[w]) return setNote(`That is the most ${w === 'outside' ? 'outdoor things' : 'furniture'} one home can hold.`);
     const near = w === 'outside'
       ? { x: ctx.hx + Math.floor(ctx.house.cw / 2), z: ctx.hz + ctx.house.cd + 1 }

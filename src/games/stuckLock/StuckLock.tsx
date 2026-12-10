@@ -4,6 +4,7 @@
 //  - every try gets the same answer: the lock stays shut.
 // The "some challenges may be impossible" notice and the debrief belong to
 // the app flow, not to this component.
+import { sfx } from '../../lib/sound';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyReturn, Play, SignOut } from '@phosphor-icons/react';
 import type { LockEvent } from '../../engine';
@@ -108,6 +109,7 @@ export function StuckLock({ onDone }: StuckLockProps) {
     stage.current?.spin(i, nextDigit(shown.current[i], Math.random()));
     setBump((b) => b.map((n, k) => (k === i ? n + 1 : n)));
     buzz(8);
+    sfx.click();
   }, [logTry]);
 
   const tug = useCallback(() => {
@@ -120,6 +122,7 @@ export function StuckLock({ onDone }: StuckLockProps) {
     clearTimeout(hitTimer.current);
     hitTimer.current = window.setTimeout(() => setHit(false), 110);
     buzz([12, 50, 28]);
+    sfx.rattle();
   }, [logTry]);
 
   // Tab hidden: log it. The engine skips the score if this happens.

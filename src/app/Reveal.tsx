@@ -5,6 +5,7 @@
 import { useEffect, useRef } from 'react';
 import { ArrowRight } from '@phosphor-icons/react';
 import type { Guesses } from '../lib/backend';
+import { sfx } from '../lib/sound';
 import { ANSWERS, QUESTION, guessSummary, guessVerdict, revealSummary, type RevealLine, type Who } from './reveal';
 
 export interface GuessMode {
@@ -38,6 +39,12 @@ export function RevealPanel({ lines, step, who, onNext, onSkip, guess }: {
     if (step < 0) return;
     (asking ? first : next).current?.focus({ preventScroll: true });
   }, [step, asking]);
+  // a chime as each keepsake arrives (a brighter one for a right guess)
+  useEffect(() => {
+    if (!l || asking) return;
+    if (guess && pick === l.playLevel) sfx.yes();
+    else sfx.chime(step);
+  }, [step, asking]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const friends = guess?.friends;
   const friendsLine = friends && friends.guessers > 0 && friends.asked > 0

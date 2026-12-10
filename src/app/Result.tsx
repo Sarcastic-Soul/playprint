@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowCounterClockwise, CheckCircle, DownloadSimple, PencilSimple, ShareNetwork, Shuffle, Sparkle, Trash, UsersThree } from '@phosphor-icons/react';
 import { cleanGroup } from '../lib/groupCode';
+import { sfx } from '../lib/sound';
 import { scoreRun, type RunLog, type RunResult } from '../engine';
 import { PocketWorld } from '../world/PocketWorld';
 import { HomeView, type HomeViewHandle } from '../home/HomeView';
@@ -264,6 +265,7 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
   const leaveStamp = async (k: Stamp) => {
     if (mode.kind !== 'shared' || stamped) return;
     setStamped(k);
+    sfx.stamp();
     localStorage.setItem(stampKey, k);
     setStamps((s) => (s ? { ...s, [k]: s[k] + 1 } : s));
     const { stampRun } = await import('../lib/backend');

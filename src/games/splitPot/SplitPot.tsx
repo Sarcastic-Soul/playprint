@@ -1,6 +1,7 @@
 // Split the Pot: an Ultimatum game against Pip, a labelled simulated player.
 // Pip's answer comes from partnerAccepts(); the second offer from secondOffer().
 // Nothing here scores the run. The engine does that from the returned log.
+import { sfx } from '../../lib/sound';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Coins, Play, Robot, X } from '@phosphor-icons/react';
 import { FIRST_OFFER, POT, partnerAccepts, secondOffer } from '../../engine';
@@ -89,6 +90,7 @@ export function SplitPot({ seed, onDone }: SplitPotProps) {
     setLayout({ kind: 'split', pip: o });
     later(650, () => {
       stage.current?.setMood(accepted ? 'yes' : 'no');
+      (accepted ? sfx.yes : sfx.no)();
       if (!accepted) setLayout({ kind: 'gone' });
     });
     later(1500, () => {
@@ -108,6 +110,7 @@ export function SplitPot({ seed, onDone }: SplitPotProps) {
     setText(reactText(toYou, accept));
     setResultOk(accept);
     stage.current?.setMood(accept ? 'yes' : 'no');
+    (accept ? sfx.yes : sfx.no)();
     if (!accept) later(300, () => setLayout({ kind: 'gone' }));
     if (!second) {
       firstAnswer.current = accept;
@@ -127,7 +130,7 @@ export function SplitPot({ seed, onDone }: SplitPotProps) {
 
   const act = useCallback((a: Action) => {
     if (a.type === 'start') start();
-    else if (a.type === 'set') { setOffer(a.offer); buzz(8); }
+    else if (a.type === 'set') { setOffer(a.offer); buzz(8); sfx.coin(); }
     else if (a.type === 'confirm') confirm();
     else respond(a.accept);
   }, [start, confirm, respond]);
@@ -211,7 +214,7 @@ export function SplitPot({ seed, onDone }: SplitPotProps) {
                   className="sp-chip"
                   data-chip={n}
                   style={{ '--i': n } as React.CSSProperties}
-                  onClick={() => { setOffer(n); buzz(8); }}
+                  onClick={() => { setOffer(n); buzz(8); sfx.coin(); }}
                 >
                   {n}
                 </button>

@@ -1,5 +1,6 @@
 // Pump It: the balloon game. The engine (pumpItStep) decides every pop and
 // every coin; this component only shows the result and logs the inputs.
+import { sfx } from '../../lib/sound';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowFatUp, Coins, Play } from '@phosphor-icons/react';
 import { pumpItInitial, type PumpEvent } from '../../engine';
@@ -119,6 +120,7 @@ export function PumpIt({ onDone }: PumpItProps) {
         stage?.pump(r.pumps);
         setHud(hudOf(r.next));
         buzz(8);
+        sfx.pump(r.pumps);
         return;
       }
       lockRef.current = true;
@@ -129,10 +131,12 @@ export function PumpIt({ onDone }: PumpItProps) {
         if (at) setPopFx({ x: at.x, y: at.y, key });
         later(() => setPopFx((f) => (f && f.key === key ? null : f)), POP_FX_MS);
         buzz([30, 30, 20]);
+        sfx.pop();
         setBanner({ kind: 'pop', text: popMessage(), key });
       } else {
         stage?.cashOut(r.banked);
         buzz([12, 40, 12]);
+        sfx.cash();
         setBanner({ kind: 'cash', text: cashMessage(r.banked), key });
       }
       // Show the balloon that just ended until the next one appears.

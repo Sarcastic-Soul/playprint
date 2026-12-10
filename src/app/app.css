@@ -173,3 +173,8 @@
 .group-field { margin-top: 6px; }
 .group-field input { font-size: 22px; }
 .group-field .small { display: block; margin-top: 4px; }
+.game-top { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
+.game-top .progress { flex: 1; }
+.sound-btn { display: grid; place-items: center; width: 44px; height: 44px; margin-top: 12px; background: var(--paper); border: 3px solid var(--ink); color: var(--ink); cursor: pointer; }
+.sound-btn[aria-pressed="false"] { opacity: .7; }
+.sound-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

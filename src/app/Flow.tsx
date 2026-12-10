@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Eye, LockKey, Play, ChartBar, Shuffle, SquaresFour, UsersThree } from '@phosphor-icons/react';
 import { cleanGroup } from '../lib/groupCode';
+import { sfx } from '../lib/sound';
+import { SoundToggle } from './SoundToggle';
 import {
   ENGINE_VERSION, SAY_PROMPTS, portraitParams, sayVsPlayPartial, scoreBombSquad, scorePumpIt, scoreRun, scoreSplitPot, scoreStuckLock,
   type RunLog, type SayRatings, type Scores, type Trait,
@@ -75,6 +77,7 @@ export function Flow() {
     return q.has('example') ? { kind: 'example' } : { kind: 'home' };
   });
   const [seed, setSeed] = useState(newSeed);
+  useEffect(() => { if (step.kind === 'twist') sfx.twist(); }, [step.kind]);
   const [say, setSay] = useState<Partial<SayRatings>>({});
   const [run, setRun] = useState<Partial<RunLog>>({});
   const [home, setHome] = useState<HomeDesign | null>(null);
@@ -137,6 +140,7 @@ export function Flow() {
           <a className="link" href="?stats">
             <ChartBar weight="bold" size={18} aria-hidden /> How many homes so far
           </a>
+          <SoundToggle label />
           <p className="small soft">For fun and reflection. Not a personality test or a diagnosis. No sign-up.</p>
         </div>
       </main>
@@ -194,7 +198,10 @@ export function Flow() {
     );
     return (
       <main className="app game">
-        {progress}
+        <div className="game-top">
+          {progress}
+          <SoundToggle />
+        </div>
         {step.i === 0 && <PumpIt key={seed + 0} seed={seed} onDone={(log) => { setRun((r) => ({ ...r, pumpIt: log })); next(); }} />}
         {step.i === 1 && <BombSquad key={seed + 1} seed={seed} onDone={(log) => { setRun((r) => ({ ...r, bombSquad: log })); next(); }} />}
         {step.i === 2 && <SplitPot key={seed + 2} seed={seed} onDone={(log) => { setRun((r) => ({ ...r, splitPot: log })); next(); }} />}
