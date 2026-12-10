@@ -24,9 +24,40 @@ const PLAYED: Record<Trait, [string, string, string]> = {
 export interface RevealLine {
   /** Index of the game (0 to 3), which is also the keepsake's order in the yard reveal. */
   game: number;
+  trait: Trait;
   title: string;
   line: string;
   match: boolean;
+  sayLevel: 0 | 1 | 2;
+  playLevel: 0 | 1 | 2;
+}
+
+/** For visitors: a question per game, and its three answers (levels 0, 1, 2). */
+export const QUESTION: Record<Trait, string> = {
+  risk: 'How did they play the balloons?',
+  impulse: 'How did they handle the bombs?',
+  fairness: 'How did they split the coins?',
+  persistence: 'How long did they keep at the lock?',
+};
+export const ANSWERS: Record<Trait, [string, string, string]> = {
+  risk: ['Careful', 'Balanced', 'Bold'],
+  impulse: ['Quick', 'A bit of both', 'Careful'],
+  fairness: ['Kept most', 'Split it even', 'Gave more'],
+  persistence: ['Moved on fast', 'Gave it a fair go', 'Stuck with it'],
+};
+
+/** What to tell a visitor about one guess. */
+export function guessVerdict(l: RevealLine, guess: number): string {
+  if (guess === l.playLevel) return 'You read them right.';
+  if (guess === l.sayLevel) return 'You believed what they said. Their play went another way.';
+  return Math.abs(guess - l.playLevel) === 1 ? 'Close, one step off.' : 'Not this time.';
+}
+
+/** The visitor's closing line. */
+export function guessSummary(right: number, asked: number): string {
+  if (right === asked) return `You read them perfectly: ${right} of ${asked}.`;
+  if (right === 0) return `You read them 0 of ${asked}. They play differently than you thought.`;
+  return `You read them ${right} of ${asked}.`;
 }
 
 export type Who = 'you' | 'they';
@@ -45,7 +76,7 @@ export function revealLines(svp: (SayVsPlay | null)[], who: Who = 'you'): Reveal
     const line = match
       ? `${I} said ${said}. ${thing} ${one ? 'agrees' : 'agree'}.`
       : `${I} said ${said}. ${thing} ${one ? 'says' : 'say'} ${did}.`;
-    return [{ game, title: GAME[s.trait], line, match }];
+    return [{ game, trait: s.trait, title: GAME[s.trait], line, match, sayLevel: s.sayLevel, playLevel: s.playLevel }];
   });
 }
 

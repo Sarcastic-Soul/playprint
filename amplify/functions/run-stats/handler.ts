@@ -12,7 +12,10 @@ interface StreamRecord {
   dynamodb?: { NewImage?: Record<string, AttributeValue>; OldImage?: Record<string, AttributeValue> };
 }
 
-const sum = (m: unknown) => (m && typeof m === 'object' ? Object.values(m as Record<string, unknown>).reduce<number>((a, v) => a + (typeof v === 'number' ? v : 0), 0) : 0);
+const STAMP_KEYS = ['wave', 'heart', 'cozy', 'wow', 'sun'];
+/** Total stamps in a run's counter map (which also holds the guess counters). */
+const sum = (m: unknown) => (m && typeof m === 'object' ? STAMP_KEYS.reduce((a, k) => a + (Number((m as Record<string, unknown>)[k]) || 0), 0) : 0);
+const guessers = (m: unknown) => (m && typeof m === 'object' ? Number((m as Record<string, unknown>).guessers) || 0 : 0);
 
 /** Ids of newly saved homes whose owners listed them in the town. */
 export function newTownIds(records: StreamRecord[]): string[] {
@@ -44,6 +47,7 @@ export function tally(records: StreamRecord[]): Record<string, number> {
       }
     } else if (r.eventName === 'MODIFY' && now && old) {
       add('stamps', sum(now.stamps) - sum(old.stamps));
+      add('guesses', guessers(now.stamps) - guessers(old.stamps));
     }
   }
   return t;

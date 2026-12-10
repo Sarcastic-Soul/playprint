@@ -38,6 +38,8 @@ const schema = a.schema({
       mountain: a.integer(),
       snow: a.integer(),
       designs: a.integer(),
+      /** Visitors who guessed how an owner played. */
+      guesses: a.integer(),
       /** On the "town" item: ids of homes their owners listed, oldest first. */
       town: a.string().array(),
     })
@@ -101,10 +103,19 @@ const schema = a.schema({
     .handler(a.handler.custom({ dataSource: a.ref('Run'), entry: './stampRun.js' }))
     .authorization((allow) => [allow.publicApiKey()]),
 
-  // Live stamps: anyone looking at a home sees new stamps arrive, filtered to that home.
+  // A visitor guessed how the owner played (before seeing the keepsakes).
+  // Only the score is kept, added to counters next to the stamps.
+  guessRun: a
+    .mutation()
+    .arguments({ id: a.id().required(), right: a.integer().required(), asked: a.integer().required() })
+    .returns(a.ref('StampResult'))
+    .handler(a.handler.custom({ dataSource: a.ref('Run'), entry: './guessRun.js' }))
+    .authorization((allow) => [allow.publicApiKey()]),
+
+  // Live stamps and guesses: anyone looking at a home sees them arrive, filtered to that home.
   onStamp: a
     .subscription()
-    .for(a.ref('stampRun'))
+    .for([a.ref('stampRun'), a.ref('guessRun')])
     .arguments({ id: a.id().required() })
     .handler(a.handler.custom({ entry: './onStamp.js' }))
     .authorization((allow) => [allow.publicApiKey()]),

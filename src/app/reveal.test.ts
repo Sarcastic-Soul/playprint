@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scoreRun } from '../engine';
 import { EXAMPLE_RUN } from './example';
-import { revealLines, revealSummary } from './reveal';
+import { ANSWERS, guessSummary, guessVerdict, revealLines, revealSummary } from './reveal';
 import { SAMPLES } from './samples';
 
 describe('reveal lines', () => {
@@ -31,5 +31,15 @@ describe('reveal lines', () => {
   it('skip games with no result', () => {
     const svp = scoreRun(EXAMPLE_RUN).sayVsPlay.map((s, i) => (i === 2 ? null : s));
     expect(revealLines(svp).map((l) => l.game)).toEqual([0, 1, 3]);
+  });
+
+  it('judge a visitor\'s guesses against the play, noticing when they trusted what was said', () => {
+    const [pump] = revealLines(scoreRun(EXAMPLE_RUN).sayVsPlay, 'they'); // said careful (0), played bold (2)
+    expect(guessVerdict(pump, 2)).toBe('You read them right.');
+    expect(guessVerdict(pump, 0)).toMatch(/believed what they said/);
+    expect(guessVerdict(pump, 1)).toMatch(/Close/);
+    expect(ANSWERS[pump.trait][pump.playLevel]).toBe('Bold');
+    expect(guessSummary(4, 4)).toMatch(/perfectly/);
+    expect(guessSummary(2, 4)).toBe('You read them 2 of 4.');
   });
 });

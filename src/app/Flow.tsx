@@ -276,7 +276,7 @@ function SharedWorld({ id, onPlay }: { id: string; onPlay: () => void }) {
 
   if (state.kind === 'ok') {
     const { run } = state;
-    return <Result run={run.log} home={run.home} mode={{ kind: 'shared', id: run.id, storedResult: run.result, caption: run.caption, shown: run.shown, stamps: run.stamps }} onPlayAgain={onPlay} />;
+    return <Result run={run.log} home={run.home} mode={{ kind: 'shared', id: run.id, storedResult: run.result, caption: run.caption, shown: run.shown, stamps: run.stamps, guesses: run.guesses }} onPlayAgain={onPlay} />;
   }
   return (
     <main className="app notice" aria-busy={state.kind === 'loading'}>

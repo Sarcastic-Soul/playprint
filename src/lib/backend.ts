@@ -32,6 +32,7 @@ export interface SavedRun {
   shown: boolean[];
   home: HomeDesign | null;
   stamps: Stamps;
+  guesses: Guesses;
   createdAt: string;
 }
 
@@ -40,13 +41,25 @@ export type Stamp = (typeof STAMPS)[number];
 export type Stamps = Record<Stamp, number>;
 const NO_STAMPS: Stamps = { wave: 0, heart: 0, cozy: 0, wow: 0, sun: 0 };
 
-export function readStamps(v: unknown): Stamps {
-  // AWSJSON can arrive encoded once or twice depending on the operation
+/** The counter map (stamps and guess counters): AWSJSON can arrive encoded once or twice depending on the operation. */
+function counters(v: unknown): Record<string, unknown> | null {
   let o = v;
   for (let i = 0; i < 3 && typeof o === 'string'; i++) {
     try { o = JSON.parse(o); } catch { o = null; }
   }
-  const m = o as Partial<Record<Stamp, unknown>> | null;
+  return o && typeof o === 'object' ? (o as Record<string, unknown>) : null;
+}
+
+/** How visitors did when guessing how the owner played (totals only). */
+export interface Guesses { guessers: number; right: number; asked: number }
+
+export function readGuesses(v: unknown): Guesses {
+  const m = counters(v);
+  return { guessers: Number(m?.guessers) || 0, right: Number(m?.guessRight) || 0, asked: Number(m?.guessAsked) || 0 };
+}
+
+export function readStamps(v: unknown): Stamps {
+  const m = counters(v);
   const out = { ...NO_STAMPS };
   for (const k of STAMPS) out[k] = Number(m?.[k]) || 0;
   return out;
@@ -126,6 +139,7 @@ export async function loadRun(id: string): Promise<SavedRun | null> {
       shown: (data.shown ?? [true, true, true, true]).map((v) => v !== false),
       home: data.home ? parse<HomeDesign>(data.home) : null,
       stamps: readStamps(data.stamps),
+      guesses: readGuesses(data.stamps),
       createdAt: data.createdAt,
     };
   } catch {
@@ -146,13 +160,26 @@ export async function stampRun(id: string, stamp: Stamp): Promise<Stamps | null>
   }
 }
 
+/** Add one visitor's guess score to a home. Returns the new totals, or null. */
+export async function guessRun(id: string, right: number, asked: number): Promise<Guesses | null> {
+  const c = await client();
+  if (!c) return null;
+  try {
+    const { data, errors } = await c.mutations.guessRun({ id, right, asked });
+    if (errors?.length || data == null) return null;
+    return readGuesses(data.stamps);
+  } catch {
+    return null;
+  }
+}
+
 // The generated subscription type is too deep for the type checker; this is its shape.
 interface StampFeed {
   subscribe(o: { next(d: { id?: string; stamps?: unknown } | null): void; error(e: unknown): void }): { unsubscribe(): void };
 }
 
-/** Live stamps for one home (AppSync subscription). Returns a function that stops watching. */
-export function watchStamps(id: string, onStamps: (s: Stamps) => void): () => void {
+/** Live stamps and guess totals for one home (AppSync subscription). Returns a function that stops watching. */
+export function watchStamps(id: string, onStamps: (s: Stamps, g: Guesses) => void): () => void {
   let stop = false;
   let sub: { unsubscribe(): void } | null = null;
   const start = async () => {
@@ -161,7 +188,7 @@ export function watchStamps(id: string, onStamps: (s: Stamps) => void): () => vo
     const feed = c.subscriptions.onStamp({ id }) as unknown as StampFeed;
     sub = feed.subscribe({
       // a mutation that did not select stamps delivers null: skip it
-      next: (d) => { if (d?.id === id && d.stamps != null) onStamps(readStamps(d.stamps)); },
+      next: (d) => { if (d?.id === id && d.stamps != null) onStamps(readStamps(d.stamps), readGuesses(d.stamps)); },
       error: () => undefined,
     });
   };
@@ -172,7 +199,7 @@ export function watchStamps(id: string, onStamps: (s: Stamps) => void): () => vo
   };
 }
 
-export interface AppStats { runs: number; homes: number; stamps: number; designs: number; lands: Record<string, number> }
+export interface AppStats { runs: number; homes: number; stamps: number; designs: number; guesses: number; lands: Record<string, number> }
 
 /** Anonymous totals kept by the run-stats Lambda. */
 export async function getStats(): Promise<AppStats | null> {
@@ -182,7 +209,7 @@ export async function getStats(): Promise<AppStats | null> {
     const { data } = await c.models.Stats.get({ id: 'global' });
     const n = (v: number | null | undefined) => v ?? 0;
     return {
-      runs: n(data?.runs), homes: n(data?.homes), stamps: n(data?.stamps), designs: n(data?.designs),
+      runs: n(data?.runs), homes: n(data?.homes), stamps: n(data?.stamps), designs: n(data?.designs), guesses: n(data?.guesses),
       lands: { meadow: n(data?.meadow), beach: n(data?.beach), desert: n(data?.desert), jungle: n(data?.jungle), mountain: n(data?.mountain), snow: n(data?.snow) },
     };
   } catch {

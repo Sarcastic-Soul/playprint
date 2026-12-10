@@ -164,3 +164,8 @@
   .reveal-line { font-size: 20px; }
   .reveal .small { display: none; }
 }
+.guess-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.guess-row .btn { width: auto; padding: 0 16px; }
+.guess-verdict { margin: 0; font-weight: 600; }
+.guess-verdict.right { text-decoration: underline var(--accent) 3px; text-underline-offset: 4px; }
+.guess-stat { margin: 6px 0 0; font-weight: 600; }

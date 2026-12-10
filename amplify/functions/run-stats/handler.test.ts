@@ -22,6 +22,13 @@ describe('run-stats', () => {
     expect(t).toEqual({ runs: 3, homes: 2, beach: 1, stamps: 1 });
   });
 
+  it('counts guesses apart from stamps (they share the counter map)', () => {
+    const t = tally([
+      rec('MODIFY', { id: 'a', stamps: { wave: 1, guessers: 1, guessRight: 3, guessAsked: 4 } }, { id: 'a', stamps: { wave: 1 } }),
+    ]);
+    expect(t).toEqual({ guesses: 1 });
+  });
+
   it('writes one ADD update, and nothing for an empty batch', async () => {
     process.env.STATS_TABLE_NAME = 'Stats-test';
     await handler({ Records: [] });

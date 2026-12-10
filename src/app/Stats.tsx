@@ -1,6 +1,6 @@
 // Stats (?stats): anonymous totals, kept by a Lambda that reads the Run
 // table's DynamoDB stream. No cookies, no tracking: only counts of saved
-// homes, the lands they were built on, stamps left and AI design requests.
+// homes, the lands they were built on, stamps left, visitors who guessed, and AI design requests.
 import { useEffect, useState } from 'react';
 import { ArrowLeft } from '@phosphor-icons/react';
 import { BIOME_IDS, BIOMES } from '../home/biomes';
@@ -31,6 +31,7 @@ export default function Stats() {
           <dl className="stat-grid">
             <div><dt className="tag">Homes shared</dt><dd className="display">{s.homes}</dd></div>
             <div><dt className="tag">Stamps left by visitors</dt><dd className="display">{s.stamps}</dd></div>
+            <div><dt className="tag">Visitors who guessed</dt><dd className="display">{s.guesses}</dd></div>
             <div><dt className="tag">Rooms designed with AI</dt><dd className="display">{s.designs}</dd></div>
             <div><dt className="tag">All saved runs</dt><dd className="display">{s.runs}</dd></div>
           </dl>

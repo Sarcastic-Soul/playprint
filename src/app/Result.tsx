@@ -9,7 +9,7 @@ import { HomeView, type HomeViewHandle } from '../home/HomeView';
 import { BIOMES } from '../home/biomes';
 import { keepsakeLabel } from '../home/keepsakes';
 import type { HomeDesign } from '../home/types';
-import type { Stamp, Stamps } from '../lib/backend';
+import type { Guesses, Stamp, Stamps } from '../lib/backend';
 import { cardsFor } from './cards';
 import { GameCard } from './GameCard';
 import { RevealPanel } from './Reveal';
@@ -32,7 +32,7 @@ const RESEARCH_URL = 'https://github.com/Sarcastic-Soul/playprint/tree/main/docs
 export type ResultMode =
   | { kind: 'own' }
   | { kind: 'example'; sample?: string }
-  | { kind: 'shared'; id: string; storedResult: RunResult; caption: string; shown: boolean[]; stamps: Stamps };
+  | { kind: 'shared'; id: string; storedResult: RunResult; caption: string; shown: boolean[]; stamps: Stamps; guesses: Guesses };
 
 const STAMP_LABEL: Record<Stamp, string> = { wave: 'Wave', heart: 'Love it', cozy: 'Cozy', wow: 'Wow', sun: 'Sunny' };
 const NO_STAMPS: Stamps = { wave: 0, heart: 0, cozy: 0, wow: 0, sun: 0 };
@@ -53,13 +53,22 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
 }) {
   const result = useMemo(() => scoreRun(run), [run]);
   const cards = useMemo(() => cardsFor(result.scores), [result]);
-  // The keepsake reveal: on your own result (once per run) and on example and
-  // sample homes. Visitors to a shared home get it after their guesses.
+  // The owner's choice of games to show: the same rule for tags, summary, reveal and guesses.
+  const [shown, setShown] = useState<boolean[]>(mode.kind === 'shared' ? mode.shown : [true, true, true, true]);
+  // The keepsake reveal: on your own result (once per run), on example and
+  // sample homes, and for visitors to a shared home, who guess first.
   const who = mode.kind === 'own' ? 'you' : 'they';
   const lines = useMemo(() => revealLines(result.sayVsPlay, who), [result, who]);
+  const summary = lines.filter((l) => shown[l.game]);
   const revealKey = `pp-reveal-${run.seed}`;
+  const guessKey = mode.kind === 'shared' ? `pp-guess-${mode.id}` : '';
+  const alreadyGuessed = () => { try { return !!guessKey && !!localStorage.getItem(guessKey); } catch { return false; } };
+  const [guessing] = useState(() => mode.kind === 'shared' && !alreadyGuessed());
+  const [picks, setPicks] = useState<(number | undefined)[]>([]);
+  const [guesses, setGuesses] = useState<Guesses | null>(mode.kind === 'shared' ? mode.guesses : null);
   const [revealStep, setRevealStep] = useState<number | null>(() => {
-    if (!home || !lines.length || mode.kind === 'shared') return null;
+    if (!home || !summary.length) return null;
+    if (mode.kind === 'shared') return guessing ? -1 : null;
     try { if (mode.kind === 'own' && sessionStorage.getItem(revealKey)) return null; } catch { /* ignore */ }
     return -1;
   });
@@ -67,9 +76,23 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
     setRevealStep(null);
     try { if (mode.kind === 'own') sessionStorage.setItem(revealKey, '1'); } catch { /* ignore */ }
   };
-  const nextReveal = () => (revealStep !== null && revealStep >= lines.length ? endReveal() : setRevealStep((s) => (s ?? -1) + 1));
+  const nextReveal = () => (revealStep !== null && revealStep >= summary.length ? endReveal() : setRevealStep((s) => (s ?? -1) + 1));
+  const right = summary.filter((l, i) => picks[i] === l.playLevel).length;
+  const onGuess = (k: number, level: number) => {
+    if (mode.kind !== 'shared' || picks[k] !== undefined) return;
+    const next = [...picks];
+    next[k] = level;
+    setPicks(next);
+    if (next.filter((p) => p !== undefined).length < summary.length) return;
+    // all answered: send the score (totals only), once per visitor
+    const score = summary.filter((l, i) => next[i] === l.playLevel).length;
+    try { localStorage.setItem(guessKey, `${score}/${summary.length}`); } catch { /* ignore */ }
+    void import('../lib/backend').then(({ guessRun }) => guessRun(mode.id, score, summary.length)).then((g) => { if (g) setGuesses(g); });
+  };
   // keepsakes shown in the yard: none at the intro, then one more each step
-  const revealUpTo = revealStep === null || revealStep >= lines.length ? undefined : revealStep < 0 ? 0 : lines[revealStep].game + 1;
+  // (a visitor's current keepsake stays hidden until they have guessed)
+  const step = revealStep !== null && revealStep >= 0 && revealStep < summary.length ? summary[revealStep] : null;
+  const revealUpTo = revealStep === null || revealStep >= summary.length ? undefined : !step ? 0 : guessing && picks[revealStep] === undefined ? step.game : step.game + 1;
   /** End the reveal and wait for the full yard to be drawn (before taking a picture). */
   const settle = async () => {
     if (revealStep === null) return;
@@ -80,9 +103,6 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
   // example and sample pages show the caption and cards as a visitor sees them
   const display = mode.kind !== 'own';
   const [caption, setCaption] = useState(mode.kind === 'shared' ? mode.caption : initialCaption);
-  const [shown, setShown] = useState<boolean[]>(mode.kind === 'shared' ? mode.shown : [true, true, true, true]);
-  // only the games the owner chose to show (the same rule for tags, summary and reveal)
-  const summary = lines.filter((l) => shown[l.game]);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const saved = useRef<{ key: string; id: string } | null>(null);
@@ -182,8 +202,9 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
     let timer = 0;
     void import('../lib/backend').then(({ watchStamps }) => {
       if (gone) return;
-      stop = watchStamps(liveId, (next) => {
+      stop = watchStamps(liveId, (next, g) => {
         setStamps(next);
+        setGuesses(g);
         setFresh(true);
         clearTimeout(timer);
         timer = window.setTimeout(() => setFresh(false), 1600);
@@ -268,7 +289,8 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
           <HomeView ref={homeRef} params={result.portrait} seed={run.seed} design={home} reveal={revealUpTo} itemLabel={(id) => keepsakeLabel(id, result.sayVsPlay.map((g, i) => (shown[i] ? g : null)))} ariaLabel={`${caption ? `${caption}. ` : ''}A home built on land picked by play. In the yard are keepsakes from each game.`} />
         ) : <PocketWorld params={result.portrait} built={ALL_BUILT} size="full" style={FILL} labels interactive ariaLabel={`Pocket world. ${cards.map((c) => `${c.game} built ${c.part}: ${c.band ?? 'no result'}`).join('. ')}.`} />}
         {home && revealStep !== null && (
-          <RevealPanel key={revealStep} lines={lines} step={revealStep} who={who} onNext={nextReveal} onSkip={endReveal} />
+          <RevealPanel key={revealStep} lines={summary} step={revealStep} who={who} onNext={nextReveal} onSkip={endReveal}
+            guess={guessing ? { picks, onGuess, right, friends: guesses } : undefined} />
         )}
       </div>
 
@@ -292,6 +314,13 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
             ))}
           </div>
           {!readOnly && <p className="small soft">Send the link to friends. Their stamps show up here as they leave them.</p>}
+          {guesses && guesses.guessers > 0 && guesses.asked > 0 && (
+            <p className="guess-stat small">
+              {readOnly
+                ? `${guesses.guessers} ${guesses.guessers === 1 ? 'visitor has' : 'visitors have'} guessed how they played: ${Math.round((100 * guesses.right) / guesses.asked)}% right.`
+                : `${guesses.guessers} ${guesses.guessers === 1 ? 'friend' : 'friends'} guessed how you played. They got ${Math.round((100 * guesses.right) / guesses.asked)}% right.`}
+            </p>
+          )}
         </div>
       )}
 
