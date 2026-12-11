@@ -66,7 +66,6 @@ export function RevealPanel({ lines, step, who, onNext, onSkip, guess, crowd }: 
           <>
             <span className="tag">The keepsakes</span>
             <p className="reveal-line display">{who === 'you' ? 'Each game left something in your yard.' : 'Each game left something in their yard.'}</p>
-            <p className="small hint">{who === 'you' ? 'See what each one says about how you played.' : 'See what each one says about how they played.'}</p>
           </>
         )
       ) : l ? (

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Copy, Play, PresentationChart, UsersThree } from '@phosphor-icons/react';
 import { DEMO_GROUP, cleanGroup } from '../lib/groupCode';
 import { demoHomes, loadGroupHomes, type GroupHome } from './groupHomes';
-import { groupLands, groupLines, surprised } from './groupSummary';
+import { groupLines, surprised } from './groupSummary';
 import './gallery.css';
 
 type Home = GroupHome;
@@ -66,13 +66,13 @@ export default function Group() {
             </button>
           )}
         </div>
-        {!!homes?.length && <p className="small soft">{live || 'Put this on a big screen. Everyone joins on their phone and guesses how each home really played.'}</p>}
+        {!!homes?.length && <p className="small soft">{live || 'Put this on a big screen. Everyone guesses on their phone.'}</p>}
       </header>
 
       {homes === null && <p className="soft">Loading…</p>}
       {homes?.length === 0 && (
         <div className="town-empty">
-          <p>No homes here yet. Be the first: play, build your home, and it lands on this page.</p>
+          <p>No homes here yet. Play and yours lands here.</p>
           <p className="small soft">Then send the group link to your class, team or club.</p>
         </div>
       )}
@@ -86,7 +86,7 @@ export default function Group() {
               <li key={l.game} className={l.match ? '' : 'gap'}><span className="mono small">{l.game}</span> {l.text}</li>
             ))}
           </ul>
-          <p className="small soft">Lands: {groupLands(homes!)}. Counts only: this page never says who played how.</p>
+          <p className="small soft">This page never says who played how.</p>
         </section>
       )}
 
@@ -117,7 +117,7 @@ function StartGroup({ bad }: { bad: boolean }) {
       <header className="gal-head">
         <a className="link" href="./"><ArrowLeft weight="bold" size={18} aria-hidden /> Back to Playprint</a>
         <h1 className="display">Start a group</h1>
-        <p>For a class, team, club or group chat. Everyone plays from one link, and their homes land on one page with what the group's play says together.</p>
+        <p>For a class, team or group chat. Everyone plays from one link, and all the homes land on one page.</p>
       </header>
       <form className="group-form" onSubmit={(e) => { e.preventDefault(); if (ok) window.location.assign(`./?g=${code}`); }}>
         <label className="caption">

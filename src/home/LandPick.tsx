@@ -24,7 +24,7 @@ export function LandPick({ params, seed, onPick }: { params: PortraitParams; see
         <header className="screen-head">
           <span className="kicker">Your land</span>
           <h1 className="display">Your play found 3 places to live.</h1>
-          <p className="small soft">Each one fits how you played. Pick the one you want to build your home on.</p>
+          <p className="small soft">Each one fits how you played. Pick one to build on.</p>
         </header>
         <div className="offers" role="radiogroup" aria-label="Lands">
           {offers.map((o, i) => (

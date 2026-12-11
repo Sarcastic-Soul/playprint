@@ -30,7 +30,7 @@ export default function Town() {
       <header className="gal-head">
         <a className="link" href="./"><ArrowLeft weight="bold" size={18} aria-hidden /> Back to Playprint</a>
         <h1 className="display">The town</h1>
-        <p>Homes their owners chose to list. Each one stands on land picked by 90 seconds of play, with a keepsake from every game in the yard. Drop in, look around, leave a stamp.</p>
+        <p>Homes other players shared. Drop in and leave a stamp.</p>
         <div className="town-actions">
           <a className="btn" href="./"><Play weight="fill" size={20} aria-hidden /> Make your own</a>
           {ids !== null && (
@@ -41,7 +41,7 @@ export default function Town() {
       {ids === null && <p className="soft">Loading…</p>}
       {ids?.length === 0 && (
         <div className="town-empty">
-          <p>No one has listed a home yet. Build one and tick "Add my home to the town" when you share it.</p>
+          <p>No shared homes yet. Make one and tick "Add my home to the town".</p>
         </div>
       )}
       {!!ids?.length && (
@@ -58,7 +58,7 @@ export default function Town() {
       )}
       <section className="town-samples" aria-labelledby="samples-h">
         <h2 id="samples-h" className="display">Sample homes</h2>
-        <p className="small soft">Made-up players, not real people: bundled play logs scored by the same code as a real run, one on every land.</p>
+        <p className="small soft">Made-up players, one on every land.</p>
         <ul className="town-grid">
           {samples.map((s) => (
             <li key={s.img}>

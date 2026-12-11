@@ -25,13 +25,13 @@ export default function Stats() {
       <header className="gal-head">
         <a className="link" href="./"><ArrowLeft weight="bold" size={18} aria-hidden /> Back to Playprint</a>
         <h1 className="display">So far</h1>
-        <p>Every home that has been shared, counted as it is saved. A Lambda reads the database's change stream and adds up the totals. No cookies, no tracking, no names.</p>
+        <p>Totals for every shared home. No cookies, no tracking, no names.</p>
       </header>
       {stats === 'loading' && <p className="soft">Loading…</p>}
       {stats === null && <p className="soft">The numbers are not available in this build.</p>}
       {s && s.homes === 0 && (
         <div className="town-empty">
-          <p>No homes yet. The first one shared shows up here within a few seconds.</p>
+          <p>No homes yet.</p>
           <p className="small"><a className="link" href="./">Play and share yours</a> or <a className="link" href="./?g=demo">see a demo group</a>.</p>
         </div>
       )}
@@ -84,7 +84,7 @@ export function SaidVsPlayed({ crowd }: { crowd: Crowd }) {
       <h2 id="svp-h" className="gal-h2 display">Said, then played</h2>
       {!ready ? (
         <div className="town-empty">
-          <p>How players rated themselves next to how they played. It appears once {CROWD_MIN} players have shared, so a number can never point at one person. {crowd.players} so far.</p>
+          <p>How players rated themselves next to how they played. Shows once {CROWD_MIN} players have shared, so no number points at one person. {crowd.players} so far.</p>
         </div>
       ) : (
         <>

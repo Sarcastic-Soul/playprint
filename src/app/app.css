@@ -4,6 +4,7 @@
 .screen-head { padding: 20px 18px 8px; display: grid; gap: 10px; justify-items: start; }
 .screen-head h1 { font-size: 38px; line-height: 0.98; text-transform: uppercase; }
 .sticky-foot { position: sticky; bottom: 0; padding: 10px 14px 14px; background: linear-gradient(to top, var(--paper) 70%, transparent); z-index: 5; }
+.foot-hint { text-align: center; margin: 6px 0 0; }
 
 /* Home */
 .home-hero { position: relative; height: min(58dvh, 470px); border-bottom: 4px solid var(--ink); }

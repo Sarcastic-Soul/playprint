@@ -35,11 +35,10 @@ export interface Card {
 
 const DOCS = 'docs/research';
 const round1 = (x: number) => Math.round(x * 10) / 10;
-const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export function pumpItCard(s: PumpItScore): Card {
   const base = {
-    trait: 'risk' as const, game: 'Pump It', part: 'the peaks', partWord: 'Shape',
+    trait: 'risk' as const, game: 'Pump It', part: 'the hills', partWord: 'Shape',
     snapshot: s.snapshot, lowConfidence: s.lowConfidence,
     citation: { short: 'Lejuez et al., 2002', doc: `${DOCS}/01-risk-pump-it.md` },
   };
@@ -62,9 +61,9 @@ export function bombSquadCard(s: BombSquadScore): Card {
   const label = { careful: 'Careful', mixed: 'Mixed', quickFingered: 'Quick-fingered' }[s.band!];
   const rt = s.goRtMedian !== null ? ` Your typical tap came ${Math.round(s.goRtMedian)} ms after the fruit appeared.` : '';
   return {
-    trait: 'impulse', game: 'Bomb Squad', part: 'the rows', partWord: 'Texture',
+    trait: 'impulse', game: 'Bomb Squad', part: 'the trees', partWord: 'Texture',
     valid: true, band: label,
-    play: `You tapped ${s.commissions} of ${N_NOGO} bombs (${pct(s.commissionRate)}) and ${s.hits} of ${N_GO} fruit.${rt}`,
+    play: `You tapped ${s.commissions} of ${N_NOGO} bombs by mistake and caught ${s.hits} of ${N_GO} fruit.${rt}`,
     compare: 'In a lab version with 213 students, the typical player tapped 8% to 19% of the no-go items, depending on speed. Their task was longer and used a keyboard.',
     citation: { short: 'Hasegawa et al., 2021', doc: `${DOCS}/02-impulse-control-bomb-squad.md` },
     snapshot: s.snapshot, lowConfidence: s.lowConfidence,
@@ -86,8 +85,7 @@ export function splitPotCard(s: SplitPotScore): Card {
 }
 
 export const LOCK_DEBRIEF =
-  'The lock was built never to open, so your time says nothing about your skill. ' +
-  'Quitting an impossible task early is often the smart move.';
+  'The lock was built never to open, so your time says nothing about your skill.';
 
 export function stuckLockCard(s: StuckLockScore): Card {
   const base = {
@@ -96,7 +94,10 @@ export function stuckLockCard(s: StuckLockScore): Card {
     snapshot: s.snapshot, lowConfidence: s.lowConfidence, note: LOCK_DEBRIEF,
     compare: 'Lab studies timed people on impossible puzzles for up to 30 minutes, so a 30-second lock is only a loose comparison. We do not score you against them.',
   };
-  if (!s.valid) return { ...base, valid: false, band: null, play: `${s.invalidReason}. Your world gets a calm windmill.` };
+  if (!s.valid) {
+    const why = s.invalidReason?.startsWith('You quit within') ? 'You stopped within 3 seconds, too quick to count' : s.invalidReason;
+    return { ...base, valid: false, band: null, play: `${why}. Your world gets a calm windmill.` };
+  }
   const label = { low: 'Moved on quickly', mid: 'Gave it a fair go', high: 'Stuck with it' }[s.band!];
   const play = s.stayedToEnd
     ? 'You kept trying until the 30-second limit.'

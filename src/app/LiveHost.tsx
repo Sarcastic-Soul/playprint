@@ -203,7 +203,7 @@ export default function LiveHost() {
             <p className="soft">
               {plan === null ? 'Getting the homes ready…'
                 : plan.length === 0 ? 'This group has no homes with games to ask about yet. Add a home first.'
-                : `${plan.length} rounds. Each shows one home from the group and what its owner said about one game. Everyone guesses how they really played.`}
+                : `${plan.length} rounds. Guess how each home's owner really played.`}
             </p>
             <button className="btn" disabled={!primary} onClick={() => primary?.()}>
               <Play weight="fill" size={22} aria-hidden /> {v.players.length === 0 ? 'Waiting for players' : 'Start'}

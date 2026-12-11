@@ -138,7 +138,7 @@ function Player({ code }: { code: string }) {
         <div className="lp-body">
           <p className="lp-name display" aria-live="polite">{nameOf(me.name)}</p>
           <button className="link" onClick={() => setMe((m) => ({ ...m, name: randomName() }))}><Shuffle weight="bold" size={20} aria-hidden /> Another name</button>
-          <p className="small soft">Names come from a fixed list, so nobody types anything. {v.players.length} {v.players.length === 1 ? 'player is' : 'players are'} in.</p>
+          <p className="small soft">{v.players.length} {v.players.length === 1 ? 'player' : 'players'} in so far.</p>
           <button className="btn" disabled={busy} onClick={join}>Join the game</button>
           {msg && <p className="lp-msg" role="alert">{msg}</p>}
         </div>
@@ -234,7 +234,7 @@ function EnterCode({ bad }: { bad: boolean }) {
     <Shell>
       <p>Type the 4-letter code from the big screen.{bad ? ' That code did not work.' : ''}</p>
       <EnterCodeForm />
-      <p className="small soft">To run a game yourself, open a group page and press "Play live with the room".</p>
+      <p className="small soft">To host one, open a group page and press "Play live with the room".</p>
     </Shell>
   );
 }

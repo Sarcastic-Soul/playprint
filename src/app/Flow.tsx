@@ -121,7 +121,7 @@ export function Flow() {
           {joining && (
             <p className="join-banner"><UsersThree weight="bold" size={20} aria-hidden /> <span>Joining <b>{joining}</b>. Your home goes on the group page.</span></p>
           )}
-          <p className="lede">Skip the bio. Play 4 tiny games, get a home that shows how you play, and send friends the link.</p>
+          <p className="lede">Skip the bio. Rate yourself, play 4 tiny games, and get a home that shows how you really play. Send friends the link.</p>
           <button className="btn" onClick={() => go({ kind: 'say' })}>
             <Play weight="fill" size={24} aria-hidden /> Play (90 s)
           </button>
@@ -146,7 +146,7 @@ export function Flow() {
         <header className="screen-head">
           <span className="kicker">Before you play</span>
           <h1 className="display">How do you see yourself?</h1>
-          <p className="small soft">One tap each. Then 4 tiny games. Some challenges may be impossible, and you can stop any of them whenever you like.</p>
+          <p className="small soft">One tap per row. Then 4 tiny games you can stop any time.</p>
         </header>
         <ol className="sliders">
           {TRAITS.map((t) => (
@@ -172,6 +172,7 @@ export function Flow() {
           <button className="btn" disabled={!done} onClick={() => go({ kind: 'game', i: 0 })}>
             Start the games <ArrowRight weight="bold" size={24} aria-hidden />
           </button>
+          {!done && <p className="small soft foot-hint">Answer all 4 to start.</p>}
         </div>
       </main>
     );
@@ -213,9 +214,9 @@ export function Flow() {
           <LockKey weight="duotone" size={72} aria-hidden />
           <span className="tag">The twist</span>
           <h1 className="display">That lock was never going to open.</h1>
-          <p>Nobody could open it. It was built that way. The game was never about whether you could, only about how long you would keep trying.</p>
-          {tries > 0 && <p className="twist-stat display">{tries} {tries === 1 ? 'try' : 'tries'}{secs !== null ? `, ${secs} seconds` : ''}.</p>}
-          <p className="small soft">Your time says nothing about your skill. Letting go of an impossible task early is often the smart move.</p>
+          <p>It was built that way. The game was about how long you would keep trying.</p>
+          {tries > 0 && <p className="twist-stat display">You tried {tries === 1 ? 'once' : `${tries} times`}{secs !== null ? `, for ${secs} seconds` : ''}.</p>}
+          <p className="small soft">Your time says nothing about your skill.</p>
           <button className="btn" autoFocus onClick={() => go({ kind: 'card', i: 3 })}>
             What it means <ArrowRight weight="bold" size={24} aria-hidden />
           </button>
@@ -237,13 +238,13 @@ export function Flow() {
     return (
       <main className="app card-screen">
         <div className="card-world">
-          <PocketWorld params={params} built={builtAfter(i)} size="hero" style={FILL} interactive ariaLabel={`Your world so far. ${card.game} built ${card.part}.`} />
-          <p className="built-line display">{card.game} built {card.part}.</p>
+          <PocketWorld params={params} built={builtAfter(i)} size="hero" style={FILL} interactive ariaLabel={`Your world so far. Your play in ${card.game} shaped ${card.part}.`} />
+          <p className="built-line display">Your play in {card.game} shaped {card.part}.</p>
         </div>
         <GameCard card={card} gap={gap} index={i} run={run} />
         <div className="sticky-foot">
           <button className="btn" onClick={() => go(last ? { kind: 'land' } : { kind: 'game', i: i + 1 })}>
-            {last ? 'Find your land' : `Next: ${GAME_NAMES[i + 1]}`} <ArrowRight weight="bold" size={24} aria-hidden />
+            {last ? 'Pick where to build' : `Next: ${GAME_NAMES[i + 1]}`} <ArrowRight weight="bold" size={24} aria-hidden />
           </button>
         </div>
       </main>

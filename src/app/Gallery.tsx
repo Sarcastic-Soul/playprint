@@ -36,7 +36,7 @@ function ItemGrid({ items, label }: { items: ItemModel[]; label: string }) {
         <li key={m.id} className="gal-item">
           <Thumb model={m} biome={m.biomes?.[0] ?? 'meadow'} size={112} />
           <strong>{m.name}</strong>
-          <span className="small soft">{m.walkable ? 'Walk-on' : `${m.cw} x ${m.cd} cells`}{m.biomes?.length ? ` · ${names(m.biomes)}` : ''}</span>
+          {m.biomes?.length ? <span className="small soft">{names(m.biomes)}</span> : null}
         </li>
       ))}
     </ul>
@@ -80,7 +80,7 @@ export default function Gallery() {
 
       <section aria-labelledby="g-keeps">
         <h2 id="g-keeps" className="display gal-h2">Keepsakes</h2>
-        <p className="small soft gal-note">Earned, not picked. Each game leaves one in your yard, and how you played decides which one. Visitors see a tag like "Pump It: said careful, played bold".</p>
+        <p className="small soft gal-note">Earned, not picked: how you play decides which one each game leaves in your yard.</p>
         <ul className="gal-keeps">
           {KEEP_ROWS.map((row) => (
             <li key={row.game} className="gal-keep-row">
@@ -103,7 +103,7 @@ export default function Gallery() {
 
       <section aria-labelledby="g-houses">
         <h2 id="g-houses" className="display gal-h2">Houses</h2>
-        <p className="small soft gal-note">Each one comes in any wall, roof and trim color from the palette.</p>
+        <p className="small soft gal-note">Any house comes in any color.</p>
         <ul className="gal-houses">
           {HOUSE_KITS.map((k) => (
             <li key={k.id} className="gal-item">

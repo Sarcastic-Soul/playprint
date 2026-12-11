@@ -29,9 +29,9 @@ const TABS: { id: Tab; label: string; Icon: typeof House }[] = [
 const SLOT_LABEL = { wall: 'Walls', roof: 'Roof', trim: 'Trim' } as const;
 
 const AI_HINT: Record<Tab, string> = {
-  house: 'A sunny beach hut with a sea blue roof',
-  outside: 'A small garden with a bench and lamps',
-  inside: 'A cozy reading corner with lots of plants',
+  house: 'A blue beach hut',
+  outside: 'A garden with a bench',
+  inside: 'A cozy reading nook',
 };
 
 export function Builder({ land, world, design, earned = [], onChange, onDone }: {
@@ -308,13 +308,12 @@ export function Builder({ land, world, design, earned = [], onChange, onDone }: 
                 <input id="ai-text" value={aiText} maxLength={200} placeholder={AI_HINT[tab]} onChange={(e) => setAiText(e.target.value)} disabled={aiBusy} />
                 <button className="btn small" type="submit" disabled={aiBusy || !aiText.trim()}>{aiBusy ? 'Thinking' : 'Suggest'}</button>
               </div>
-              <p className="small soft">Ideas from Amazon Bedrock, using only things from this catalog. {tab === 'house' ? 'It picks the house and colors.' : `It replaces what is ${tab} now.`}</p>
+              <p className="small soft">{tab === 'house' ? 'Type an idea and AI picks a house and colors.' : `Type an idea and AI fills the ${tab}.`}</p>
             </form>
           )}
           {tab === 'house' && note && <p className="note small" role="status">{note}</p>}
           {tab === 'house' && (
             <>
-              <p className="tab-hint small soft">Pick a house, then its colors. You can change these any time.</p>
               <div className="kits" role="radiogroup" aria-label="House">
                 {HOUSE_KITS.map((k) => (
                   <button key={k.id} role="radio" aria-checked={design.house.kit === k.id} className={`kit ${design.house.kit === k.id ? 'on' : ''}`} onClick={() => setHouse({ kit: k.id as HouseKitId })}>

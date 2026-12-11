@@ -299,8 +299,8 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
         {mode.kind === 'example' && (
           <p className="small soft">
             {mode.sample
-              ? 'A made-up sample player, not a real person. Their play log is bundled with the app and scored by the same code as a real run.'
-              : 'A bundled example run, scored by the same code as a real one.'}
+              ? 'A made-up player, not a real person.'
+              : 'A made-up example, not a real person.'}
           </p>
         )}
         {mode.kind === 'shared' && (
@@ -362,7 +362,7 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
 
       {!display && (
         <fieldset className="pick">
-          <legend className="tag">Cards to show when you share</legend>
+          <legend className="tag">Show on your page</legend>
           {cards.map((c, i) => (
             <label key={c.game} className="pick-row">
               <input type="checkbox" checked={shown[i]} onChange={() => setShown((s) => s.map((v, j) => (j === i ? !v : v)))} />
@@ -395,14 +395,14 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
               <label className="pick-row town-opt">
                 <input type="checkbox" checked={listed} onChange={(e) => setListed(e.target.checked)} />
                 <span>Add my home to the town</span>
-                <span className="soft small">Anyone can then visit it at random. Off by default: only people with your link can see it.</span>
+                <span className="soft small">Off by default. Only people with your link see it.</span>
               </label>
             )}
             {home && mode.kind === 'own' && (
               <label className="caption group-field">
                 <span className="tag"><UsersThree weight="bold" size={14} aria-hidden /> Group (optional)</span>
                 <input value={group} maxLength={24} placeholder="cs101" onChange={(e) => setGroup(e.target.value)} aria-describedby="group-help" />
-                <span id="group-help" className="soft small">Your class or team's code. Your home goes on that group's page, which anyone with the group link can see.</span>
+                <span id="group-help" className="soft small">Your home shows on that group's page.</span>
               </label>
             )}
             <button className="btn" onClick={share} disabled={busy} aria-busy={busy}>

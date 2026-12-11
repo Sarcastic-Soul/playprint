@@ -18,7 +18,7 @@ export function GameCard({ card, gap, index, run }: { card: Card; gap?: SayVsPla
   return (
     <article className="card panel" aria-labelledby={`card-${index}`}>
       <header className="card-head">
-        <span className="tag">Card {index + 1} of 4 · {card.partWord}</span>
+        <span className="tag">Game {index + 1} of 4</span>
         <h2 id={`card-${index}`} className="display">{card.game}</h2>
         {card.band && <span className="stamp" aria-label={`You played: ${card.band}`}>{card.band}</span>}
       </header>
