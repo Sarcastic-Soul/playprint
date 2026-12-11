@@ -2,6 +2,7 @@
 // followed by a card where the world grows -> finish and share.
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Eye, LockKey, Play, ChartBar, Shuffle, SquaresFour, UsersThree } from '@phosphor-icons/react';
+import { SaidFlip } from './SaidFlip';
 import { cleanGroup } from '../lib/groupCode';
 import { sfx } from '../lib/sound';
 import { SoundToggle } from './SoundToggle';
@@ -45,7 +46,8 @@ type Step =
 const TRAITS: Trait[] = ['risk', 'impulse', 'fairness', 'persistence'];
 const GAME_NAMES = ['Pump It', 'Bomb Squad', 'Split the Pot', 'The Stuck Lock'];
 // the hero shows the bundled example home, scored like any run
-const EXAMPLE_PARAMS = scoreRun(EXAMPLE_RUN).portrait;
+const EXAMPLE_RESULT = scoreRun(EXAMPLE_RUN);
+const EXAMPLE_PARAMS = EXAMPLE_RESULT.portrait;
 const FILL = { width: '100%', height: '100%' };
 
 const builtAfter = (i: number) => ({ shape: i >= 0, texture: i >= 1, color: i >= 2, motion: i >= 3 });
@@ -114,6 +116,7 @@ export function Flow() {
           <HomeView params={EXAMPLE_PARAMS} seed={EXAMPLE_RUN.seed} design={exampleHome()} start="land" controls={false} ariaLabel="An example home on an island picked by play, with a keepsake from each game in the yard." />
           <h1 className="display home-title"><span>Introduce yourself</span><br /><span>with a home.</span></h1>
           <span className="sticker display">90<small>sec</small></span>
+          <SaidFlip svp={EXAMPLE_RESULT.sayVsPlay} />
         </div>
         <div className="home-body">
           {joining && (

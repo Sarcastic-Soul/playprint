@@ -16,6 +16,7 @@ import { cardsFor } from './cards';
 import { GameCard } from './GameCard';
 import { RevealPanel } from './Reveal';
 import { revealLines } from './reveal';
+import { crowdLine } from '../lib/crowd';
 
 const ALL_BUILT = { shape: true, texture: true, color: true, motion: true };
 const FILL = { width: '100%', height: '100%' };
@@ -120,8 +121,10 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
   const matchesServer = mode.kind === 'shared' && canonical(mode.storedResult.scores) === canonical(result.scores);
 
   const bands = cards.filter((c, i) => shown[i] && c.band).map((c) => c.band).join(', ');
+  // For a home, tease without giving the answers away: visitors guess first.
+  const gaps = summary.filter((l) => !l.match).length;
   const shareText = home
-    ? `${caption ? `"${caption}" ` : ''}Come visit my Playprint home. My play picked the land: ${bands}.`
+    ? `${caption ? `"${caption}" ` : ''}Come visit my Playprint home. ${gaps ? `My play disagreed with what I said about myself in ${gaps} of ${summary.length} games.` : 'I said how I would play, then played four tiny games.'} Guess how I played before the keepsakes tell you.`
     : `${caption ? `"${caption}" ` : ''}My Playprint world: ${bands}. Built from 90 seconds of play.`;
 
   /** Save once per caption + card choice, and reuse the link after that. */
@@ -225,6 +228,16 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
   }, [liveId]);
   const shownStamps = stamps ?? (liveId ? NO_STAMPS : null);
 
+  // "Across 40 players so far..." for the end of the reveal (only once enough people have shared)
+  const [crowd, setCrowd] = useState<string | null>(null);
+  const revealing = revealStep !== null;
+  useEffect(() => {
+    if (!home || !revealing) return;
+    let gone = false;
+    void import('../lib/backend').then(({ getStats }) => getStats()).then((s) => { if (!gone && s) setCrowd(crowdLine(s.crowd)); });
+    return () => { gone = true; };
+  }, [home, revealing]);
+
   // Delete: only for the browser that shared this home (it holds the owner key).
   const ownId = mode.kind === 'shared' ? mode.id : liveId;
   const [canDelete, setCanDelete] = useState(false);
@@ -303,7 +316,7 @@ export function Result({ run, mode, home = null, caption: initialCaption = '', o
           <HomeView ref={homeRef} params={result.portrait} seed={run.seed} design={home} stamps={shownStamps} reveal={revealUpTo} revealFocus={!(guessing && revealStep !== null && revealStep >= 0 && picks[revealStep] === undefined)} itemLabel={(id) => keepsakeLabel(id, result.sayVsPlay.map((g, i) => (shown[i] ? g : null)))} ariaLabel={`${caption ? `${caption}. ` : ''}A home built on land picked by play. In the yard are keepsakes from each game.`} />
         ) : <PocketWorld params={result.portrait} built={ALL_BUILT} size="full" style={FILL} labels interactive ariaLabel={`Pocket world. ${cards.map((c) => `${c.game} built ${c.part}: ${c.band ?? 'no result'}`).join('. ')}.`} />}
         {home && revealStep !== null && (
-          <RevealPanel key={revealStep} lines={summary} step={revealStep} who={who} onNext={nextReveal} onSkip={endReveal}
+          <RevealPanel key={revealStep} lines={summary} step={revealStep} who={who} onNext={nextReveal} onSkip={endReveal} crowd={crowd}
             guess={guessing ? { picks, onGuess, right, friends: guesses } : undefined} />
         )}
       </div>

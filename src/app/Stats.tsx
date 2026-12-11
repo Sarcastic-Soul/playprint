@@ -1,10 +1,13 @@
 // Stats (?stats): anonymous totals, kept by a Lambda that reads the Run
 // table's DynamoDB stream. No cookies, no tracking: only counts of saved
-// homes, the lands they were built on, stamps left, visitors who guessed, and AI design requests.
+// homes, the lands they were built on, stamps left, visitors who guessed, AI
+// design requests, and how what players said compares with how they played.
 import { useEffect, useState } from 'react';
 import { ArrowLeft } from '@phosphor-icons/react';
 import { BIOME_IDS, BIOMES } from '../home/biomes';
 import type { AppStats } from '../lib/backend';
+import { CROWD_MIN, crowdLine, inTen, type Crowd } from '../lib/crowd';
+import { ANSWERS, GAME } from './reveal';
 import './gallery.css';
 
 export default function Stats() {
@@ -53,8 +56,55 @@ export default function Stats() {
               ))}
             </ul>
           </section>
+          <SaidVsPlayed crowd={s.crowd} />
         </>
       )}
     </main>
+  );
+}
+
+function Split({ label, counts, words }: { label: string; counts: [number, number, number]; words: [string, string, string] }) {
+  const n = counts[0] + counts[1] + counts[2];
+  const text = counts.map((c, l) => `${words[l]} ${inTen(c, n)}`).join(', ');
+  return (
+    <div className="svp-row">
+      <span className="tag">{label}</span>
+      <span className="svp-bar" role="img" aria-label={`${label}: ${text}`} title={text}>
+        {counts.map((c, l) => c > 0 && <i key={l} className={`l${l}`} style={{ flexGrow: c }}>{c / n >= 0.2 ? words[l] : ''}</i>)}
+      </span>
+    </div>
+  );
+}
+
+/** What everyone said about themselves, next to how they played. Hidden until enough people have shared. */
+export function SaidVsPlayed({ crowd }: { crowd: Crowd }) {
+  const ready = crowd.players >= CROWD_MIN;
+  return (
+    <section aria-labelledby="svp-h" className="svp">
+      <h2 id="svp-h" className="gal-h2 display">Said, then played</h2>
+      {!ready ? (
+        <div className="town-empty">
+          <p>How players rated themselves next to how they played. It appears once {CROWD_MIN} players have shared, so a number can never point at one person. {crowd.players} so far.</p>
+        </div>
+      ) : (
+        <>
+          <p className="gal-note">{crowdLine(crowd)} Only the games each owner chose to show are counted. Playprint players, not a study.</p>
+          <ul className="svp-games">
+            {crowd.games.map((g) => (
+              <li key={g.trait}>
+                <h3 className="display">{GAME[g.trait]}</h3>
+                {g.n < CROWD_MIN ? <p className="soft small">Not enough players for this game yet.</p> : (
+                  <>
+                    <p className="small"><b>{inTen(g.same, g.n)}</b> played the way they said.</p>
+                    <Split label="Said" counts={g.said} words={ANSWERS[g.trait]} />
+                    <Split label="Played" counts={g.played} words={ANSWERS[g.trait]} />
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }

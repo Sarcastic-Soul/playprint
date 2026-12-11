@@ -2,6 +2,7 @@
 // a shared link) so the first screen stays light. Works without a backend:
 // if amplify_outputs.json is missing (local dev, tests), calls return null.
 import { groupListId } from './groupCode';
+import { readCrowd, type Crowd } from './crowd';
 import type { RunLog, RunResult } from '../engine';
 import type { Schema } from '../../amplify/data/resource';
 import type { HomeDesign } from '../home/types';
@@ -200,7 +201,7 @@ export function watchStamps(id: string, onStamps: (s: Stamps, g: Guesses) => voi
   };
 }
 
-export interface AppStats { runs: number; homes: number; stamps: number; designs: number; guesses: number; lands: Record<string, number> }
+export interface AppStats { runs: number; homes: number; stamps: number; designs: number; guesses: number; lands: Record<string, number>; crowd: Crowd }
 
 /** Anonymous totals kept by the run-stats Lambda. */
 export async function getStats(): Promise<AppStats | null> {
@@ -212,6 +213,7 @@ export async function getStats(): Promise<AppStats | null> {
     return {
       runs: n(data?.runs), homes: n(data?.homes), stamps: n(data?.stamps), designs: n(data?.designs), guesses: n(data?.guesses),
       lands: { meadow: n(data?.meadow), beach: n(data?.beach), desert: n(data?.desert), jungle: n(data?.jungle), mountain: n(data?.mountain), snow: n(data?.snow) },
+      crowd: readCrowd(data?.svp),
     };
   } catch {
     return null;

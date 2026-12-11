@@ -19,7 +19,7 @@ export interface GuessMode {
 }
 
 /** step: -1 = intro, 0..n-1 = one keepsake each, n = closing line. */
-export function RevealPanel({ lines, step, who, onNext, onSkip, guess }: {
+export function RevealPanel({ lines, step, who, onNext, onSkip, guess, crowd }: {
   lines: RevealLine[];
   step: number;
   /** 'you' on your own result, 'they' elsewhere (lines must be made with the same). */
@@ -27,6 +27,8 @@ export function RevealPanel({ lines, step, who, onNext, onSkip, guess }: {
   onNext: () => void;
   onSkip: () => void;
   guess?: GuessMode;
+  /** A line about everyone who has played, or null while there are too few. */
+  crowd?: string | null;
 }) {
   const next = useRef<HTMLButtonElement>(null);
   const first = useRef<HTMLButtonElement>(null);
@@ -92,6 +94,7 @@ export function RevealPanel({ lines, step, who, onNext, onSkip, guess }: {
           <span className="tag">All {n} keepsakes</span>
           <p className="reveal-line display" aria-live="polite">{guess ? guessSummary(guess.right, n) : revealSummary(lines, who)}</p>
           {guess && <p className="small">{friendsLine ?? 'You are the first to guess. They will see how well their friends read them.'}</p>}
+          {!guess && crowd && <p className="small crowd">{crowd}</p>}
         </>
       )}
       <div className="reveal-actions">

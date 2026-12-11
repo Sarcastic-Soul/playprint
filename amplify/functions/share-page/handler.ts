@@ -20,7 +20,7 @@ export function pageHtml(o: { app: string; id: string; caption?: string | null; 
   const land = o.biome && o.biome in BIOMES ? BIOMES[o.biome as BiomeId].name.toLowerCase() : null;
   const title = o.caption ? `"${o.caption}", a Playprint home` : land ? `A Playprint home on the ${land}` : 'A Playprint world';
   const desc = land
-    ? `A home on the ${land}, on land picked by 90 seconds of play. Come look around and leave a stamp.`
+    ? `A home on the ${land}, on land picked by 90 seconds of play. Come look around, guess how they played, and leave a stamp.`
     : 'A tiny world built from 90 seconds of play. Come look around.';
   const appLink = `${o.app}?w=${o.id}`;
   const page = `${o.app}h/${o.id}`;

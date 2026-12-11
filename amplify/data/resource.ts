@@ -42,6 +42,8 @@ const schema = a.schema({
       designs: a.integer(),
       /** Visitors who guessed how an owner played. */
       guesses: a.integer(),
+      /** On the global item: anonymous "said vs played" counts per game (see src/lib/crowd.ts). */
+      svp: a.json(),
       /** On the "town" item: ids of homes their owners listed, oldest first. */
       town: a.string().array(),
     })

@@ -22,7 +22,7 @@ Anyone joining a new group (a class, a team, a club or a group chat) who is aske
 2. [`?g=demo`](https://main.dcm7xr6mh0a1c.amplifyapp.com/?g=demo): a group page, built from labelled sample players.
 3. Press **Play** on the [start page](https://main.dcm7xr6mh0a1c.amplifyapp.com/), play the four games (watch for the lock's twist), pick a land, build, and share.
 4. Open your share link on a phone. You first guess how the owner played each game, then leave a stamp. A sign appears by the front door on the first screen, live.
-5. [`?stats`](https://main.dcm7xr6mh0a1c.amplifyapp.com/?stats): the totals update a few seconds later, through the DynamoDB stream.
+5. [`?stats`](https://main.dcm7xr6mh0a1c.amplifyapp.com/?stats): the totals update a few seconds later, through the DynamoDB stream. Once 20 players have shared, it also shows how everyone rated themselves next to how they played (only the games each owner chose to show, and never for fewer than 20 people).
 
 ## How it works
 
@@ -82,7 +82,7 @@ flowchart LR
 | **S3 event + Lambda: check-preview + Amazon Rekognition** | The browser draws the preview, so the server can't trust it. Every upload is checked as it lands: it must be a real 1200×630 PNG, and Rekognition `DetectModerationLabels` must find nothing unsafe. Anything else is deleted, and the link falls back to the default picture. |
 | **Lambda Function URL: share-page** | Serves `/h/<id>` with that home's title and picture in the Open Graph tags, because chat apps don't run JavaScript. It then sends people on to the app. |
 | **Amazon Bedrock (Nova Lite)** | "Describe it" in the builder. A forced tool call whose JSON schema only allows catalog ids, our zones and palette colors. The server filters the answer again, and the browser places items with the builder's own rules. |
-| **DynamoDB Streams + Lambda: run-stats** | Keeps anonymous totals (homes per land, stamps, guesses, AI designs), the town list and each group's list. Shown at [`?stats`](https://main.dcm7xr6mh0a1c.amplifyapp.com/?stats). No cookies, no tracking. Deleted homes come off the totals, a retried batch can't list a home twice, and records that keep failing go to an SQS dead-letter queue instead of being lost. |
+| **DynamoDB Streams + Lambda: run-stats** | Keeps anonymous totals (homes per land, stamps, guesses, AI designs), "said vs played" counts per game, the town list and each group's list. Shown at [`?stats`](https://main.dcm7xr6mh0a1c.amplifyapp.com/?stats). No cookies, no tracking. Deleted homes come off the totals, a retried batch can't list a home twice, and records that keep failing go to an SQS dead-letter queue instead of being lost. |
 | **Amazon CloudWatch** | One `playprint` dashboard (AppSync requests and errors, Lambda invocations, errors and p90 duration) and an alarm on Lambda errors, all defined in [`amplify/backend.ts`](amplify/backend.ts). |
 
 The engine, land generator and placement rules are plain TypeScript shared by the browser and the Lambdas, so what you see is exactly what the server checked.

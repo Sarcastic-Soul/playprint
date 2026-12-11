@@ -53,6 +53,18 @@
 .town-card:hover { box-shadow: 2px 2px 0 var(--ink); transform: translate(3px, 3px); }
 .town-card img { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630; image-rendering: pixelated; }
 .town-ph { display: grid; place-items: center; aspect-ratio: 1200 / 630; }
+.svp { min-width: 0; }
+.svp-games { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); max-width: 920px; }
+.svp-games li { border: 3px solid var(--ink); background: var(--paper-3); padding: 12px; display: grid; gap: 8px; align-content: start; }
+.svp-games h3 { margin: 0; font-size: 22px; text-transform: uppercase; }
+.svp-games p { margin: 0; }
+.svp-row { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; }
+.svp-bar { display: flex; height: 30px; border: 2px solid var(--ink); background: var(--paper); overflow: hidden; }
+.svp-bar i { display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; min-width: 0; color: var(--ink); }
+.svp-bar i + i { border-left: 2px solid var(--ink); }
+.svp-bar .l0 { background: var(--paper); }
+.svp-bar .l1 { background: color-mix(in srgb, var(--accent) 40%, var(--paper)); }
+.svp-bar .l2 { background: var(--accent); }
 .town-empty { display: grid; gap: 6px; padding: 14px; border: 3px dashed var(--ink); max-width: 640px; }
 .town-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .town-actions .btn { width: auto; padding: 0 22px; }

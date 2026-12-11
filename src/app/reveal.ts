@@ -3,7 +3,7 @@
 import type { SayVsPlay } from '../engine';
 import type { Trait } from '../engine/types';
 
-const GAME: Record<Trait, string> = { risk: 'Pump It', impulse: 'Bomb Squad', fairness: 'Split the Pot', persistence: 'The Stuck Lock' };
+export const GAME: Record<Trait, string> = { risk: 'Pump It', impulse: 'Bomb Squad', fairness: 'Split the Pot', persistence: 'The Stuck Lock' };
 const THING: Record<Trait, string> = { risk: 'balloons', impulse: 'fruit bowl', fairness: 'coins', persistence: 'keys' };
 const ONE = new Set<Trait>(['impulse']);
 /** What you said, as a short phrase per level (0, 1, 2). */

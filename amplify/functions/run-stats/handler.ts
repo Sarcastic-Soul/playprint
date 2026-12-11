@@ -5,6 +5,7 @@ import { DynamoDBDocumentClient, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { BIOME_IDS } from '../../../src/home/biomes';
 import { GROUP_MAX, cleanGroup, groupListId } from '../../../src/lib/groupCode';
+import { crowdTally } from '../../../src/lib/crowd';
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
@@ -64,6 +65,54 @@ export function tally(records: StreamRecord[]): Record<string, number> {
   return t;
 }
 
+/**
+ * What a batch adds to the "said vs played" counts (the `svp` map): a new
+ * run adds its shown games, a deleted one takes them away again.
+ */
+export function crowdDelta(records: StreamRecord[]): Record<string, number> {
+  const t: Record<string, number> = {};
+  for (const r of records) {
+    const sign = r.eventName === 'INSERT' ? 1 : r.eventName === 'REMOVE' ? -1 : 0;
+    const img = sign === 1 ? r.dynamodb?.NewImage : sign === -1 ? r.dynamodb?.OldImage : undefined;
+    if (!img) continue;
+    const run = unmarshall(img);
+    for (const [k, v] of Object.entries(crowdTally(run.result, run.shown))) t[k] = (t[k] ?? 0) + sign * v;
+  }
+  for (const k of Object.keys(t)) if (t[k] === 0) delete t[k];
+  return t;
+}
+
+async function addCrowd(t: Record<string, number>): Promise<void> {
+  const keys = Object.keys(t);
+  if (!keys.length) return;
+  const now = new Date().toISOString();
+  // ADD can only reach into a map that exists, so create it first (once)
+  await ddb.send(new UpdateCommand({
+    TableName: process.env.STATS_TABLE_NAME,
+    Key: { id: 'global' },
+    UpdateExpression: 'SET svp = :empty, createdAt = if_not_exists(createdAt, :now), updatedAt = :now, #t = :t',
+    ConditionExpression: 'attribute_not_exists(svp)',
+    ExpressionAttributeNames: { '#t': '__typename' },
+    ExpressionAttributeValues: { ':empty': {}, ':now': now, ':t': 'Stats' },
+  })).catch((e: { name?: string }) => {
+    if (e.name !== 'ConditionalCheckFailedException') throw e;
+  });
+  const names: Record<string, string> = {};
+  const values: Record<string, unknown> = { ':now': now };
+  const adds = keys.map((k, i) => {
+    names[`#c${i}`] = k;
+    values[`:c${i}`] = t[k];
+    return `svp.#c${i} :c${i}`;
+  });
+  await ddb.send(new UpdateCommand({
+    TableName: process.env.STATS_TABLE_NAME,
+    Key: { id: 'global' },
+    UpdateExpression: `ADD ${adds.join(', ')} SET updatedAt = :now`,
+    ExpressionAttributeNames: names,
+    ExpressionAttributeValues: values,
+  }));
+}
+
 /** New homes added to a group, by group code. */
 export function newGroupIds(records: StreamRecord[]): Map<string, string[]> {
   const out = new Map<string, string[]>();
@@ -101,6 +150,7 @@ export async function handler(event: { Records?: StreamRecord[] }): Promise<void
   const town = newTownIds(event.Records ?? []);
   if (town.length) await appendTo('town', town, TOWN_MAX);
   for (const [g, ids] of newGroupIds(event.Records ?? [])) await appendTo(groupListId(g), ids, GROUP_MAX);
+  await addCrowd(crowdDelta(event.Records ?? []));
   const t = tally(event.Records ?? []);
   const keys = Object.keys(t);
   if (!keys.length) return;
