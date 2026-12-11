@@ -217,7 +217,7 @@ export function Flow() {
           {tries > 0 && <p className="twist-stat display">{tries} {tries === 1 ? 'try' : 'tries'}{secs !== null ? `, ${secs} seconds` : ''}.</p>}
           <p className="small soft">Your time says nothing about your skill. Letting go of an impossible task early is often the smart move.</p>
           <button className="btn" autoFocus onClick={() => go({ kind: 'card', i: 3 })}>
-            What that says about you <ArrowRight weight="bold" size={24} aria-hidden />
+            What it means <ArrowRight weight="bold" size={24} aria-hidden />
           </button>
         </div>
       </main>

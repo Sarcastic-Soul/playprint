@@ -190,5 +190,8 @@
 .group-field { margin-top: 6px; }
 .group-field input { font-size: 22px; }
 .group-field .small { display: block; margin-top: 4px; }
-.game-top { display: flex; align-items: center; gap: 8px; padding-right: 64px; } /* room for the audio buttons */
+.game-top { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
 .game-top .progress { flex: 1; }
+@media (max-width: 639px) { .app .screen-head { padding-right: 64px; } .app.result .reveal { right: 62px; } } /* clear of the audio buttons */
+@media (hover: none) { .sl-quit kbd, .sl-try kbd, .sl-start kbd, .sp-actions .btn kbd, .sp-start kbd, .sp-confirm kbd { display: none; } } /* no keyboard on touch screens */
+@media (max-width: 639px) { .app .game-top, .app .pi-top, .app .bs-top, .app .sp-head, .app .sl-head { padding-right: 64px; } } /* clear of the audio buttons */

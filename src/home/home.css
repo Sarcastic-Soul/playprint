@@ -35,6 +35,7 @@
 .kit { display: grid; gap: 2px; text-align: left; padding: 10px 12px; cursor: pointer; background: var(--paper-3); border: 3px solid var(--ink); }
 .kit strong { font: 800 18px var(--display); font-stretch: 88%; text-transform: uppercase; }
 .kit.on { background: var(--accent); }
+.kit.on .soft { color: var(--ink); } /* readable on orange */
 .color-row { display: grid; gap: 6px; }
 .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
 .swatch { width: 40px; height: 40px; border: 3px solid var(--ink); cursor: pointer; padding: 0; }
