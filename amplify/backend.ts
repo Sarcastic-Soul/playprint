@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { APP_URL } from './appUrl';
 import { defineBackend } from '@aws-amplify/backend';
 import { Duration, Stack, Tags } from 'aws-cdk-lib';
@@ -37,13 +36,11 @@ backend.submitRun.addEnvironment('RUN_TABLE_NAME', runTable.tableName);
 // ---- per-visitor daily limits (amplify/functions/shared/limit.ts): counters
 // live in Stats under a salted IP hash and expire by TTL after two days.
 backend.data.resources.cfnResources.amplifyDynamoDbTables['Stats'].timeToLiveAttribute = { attributeName: 'ttl', enabled: true };
-// A fresh random salt each deploy (counters just restart), so stored hashes
-// can't be matched to IPs by someone who reads this public repo.
-const limitSalt = randomBytes(18).toString('base64url');
+// The salt for those hashes is the Amplify secret LIMIT_SALT (set with
+// secret() in each function's resource.ts), so stored hashes can't be
+// matched to IPs by someone who reads this public repo or the Lambda console.
 statsTable.grantWriteData(backend.submitRun.resources.lambda);
 backend.submitRun.addEnvironment('STATS_TABLE_NAME', statsTable.tableName);
-backend.submitRun.addEnvironment('LIMIT_SALT', limitSalt);
-backend.designRoom.addEnvironment('LIMIT_SALT', limitSalt);
 
 // ---- S3: link preview pictures (private; served through share-page)
 const shareBucket = new Bucket(dataStack, 'SharePreviews', {
@@ -115,7 +112,6 @@ partyTable.grantReadWriteData(backend.liveGame.resources.lambda);
 statsTable.grantWriteData(backend.liveGame.resources.lambda);
 backend.liveGame.addEnvironment('PARTY_TABLE_NAME', partyTable.tableName);
 backend.liveGame.addEnvironment('STATS_TABLE_NAME', statsTable.tableName);
-backend.liveGame.addEnvironment('LIMIT_SALT', limitSalt);
 
 // ---- design-room: Amazon Bedrock (Nova Lite), plus the daily cap counter
 statsTable.grantWriteData(backend.designRoom.resources.lambda);
