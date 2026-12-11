@@ -17,4 +17,8 @@ Where the skill's guidance shows up in this repo:
 | Bedrock model access and the "check Model access" troubleshooting step | `design-room` uses Amazon Nova Lite on demand |
 | Deploying without a Git connection: `npx ampx pipeline-deploy` | [`scripts/deploy.sh`](../scripts/deploy.sh) |
 
-Proof screenshot: see the article on AWS Builder Center (the skill listed in the agent, and its files on disk).
+## Proof
+
+The official `aws-amplify` skill (AWS Agent Toolkit plugin) loaded in Claude Code and reviewing Playprint's backend against its Gen 2 guidance. The one gap it found, `LIMIT_SALT` as a plain environment variable, was fixed in the next commit (`secret('LIMIT_SALT')`).
+
+![The aws-amplify skill from the AWS Agent Toolkit, loaded and reviewing Playprint's backend](img/amplify-skill-review.png)
