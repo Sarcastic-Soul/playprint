@@ -87,6 +87,16 @@ a.btn { text-decoration: none; }
 }
 .link:hover { text-decoration-color: var(--ink); }
 
+/* Music and sound switches, pinned to the top right of every page. */
+.audio-dock { position: fixed; top: 10px; right: 10px; z-index: 40; display: grid; gap: 6px; }
+.audio-dock button {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  background: var(--paper); color: var(--ink); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); cursor: pointer;
+}
+.audio-dock button[aria-pressed="false"] { background: var(--paper-2); color: var(--ink-soft); }
+.audio-dock button:active { transform: translate(3px, 3px); box-shadow: none; }
+.audio-dock button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
 /* A boxed panel with the offset pixel shadow. */
 .panel { background: var(--paper-3); border: var(--bw) solid var(--ink); box-shadow: 5px 5px 0 var(--ink); }
 
@@ -94,3 +104,4 @@ a.btn { text-decoration: none; }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (min-width: 900px) and (min-height: 560px) { .audio-dock { top: 24px; right: 20px; } }

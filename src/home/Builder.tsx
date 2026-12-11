@@ -3,8 +3,6 @@
 // the catalog and the tools for the selected item.
 import { sfx } from '../lib/sound';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { setTrack } from '../lib/music';
-import { MusicToggle } from '../app/MusicToggle';
 import { ArrowArcLeft, ArrowClockwise, ArrowRight, Check, House, Couch, Tree, Trash, MagicWand, MagnifyingGlassPlus, Sparkle, MagnifyingGlassMinus } from '@phosphor-icons/react';
 import { hasBackend } from '../lib/hasBackend';
 import { applySuggestion, housePatch } from './aiPlace';
@@ -256,7 +254,6 @@ export function Builder({ land, world, design, earned = [], onChange, onDone }: 
   };
 
   const biome = land.biome;
-  useEffect(() => { setTrack('build'); return () => setTrack(null); }, []);
   const props = useMemo(() => [...PROPS].sort((a, b) => fit(b, biome) - fit(a, biome)), [biome]);
 
   return (
@@ -276,7 +273,6 @@ export function Builder({ land, world, design, earned = [], onChange, onDone }: 
           <button className="round-btn" onClick={() => stage.current?.zoomBy(1.25)} aria-label="Zoom in"><MagnifyingGlassPlus weight="bold" size={20} /></button>
           <button className="round-btn" onClick={() => stage.current?.zoomBy(0.8)} aria-label="Zoom out"><MagnifyingGlassMinus weight="bold" size={20} /></button>
           <button className="round-btn" onClick={undo} disabled={!history.current.length} aria-label="Undo"><ArrowArcLeft weight="bold" size={20} /></button>
-          <MusicToggle className="round-btn" />
         </div>
         {sel && selModel && (
           <div className="sel-bar panel" role="group" aria-label={`${selModel.name} tools`}>

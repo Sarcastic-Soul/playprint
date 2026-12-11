@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PATTERNS, TUNE, hz, isMusicOn, onMusic, setMusicOn, setTrack } from './music';
+import { DEFAULT_TRACK, PATTERNS, TUNE, hz, isMusicOn, onMusic, setMusicOn, setTrack, wanted } from './music';
 
 describe('music', () => {
   it('does nothing and throws nothing where there is no WebAudio', () => {
@@ -39,5 +39,15 @@ describe('music', () => {
     setMusicOn(true);
     off();
     expect(seen).toEqual([false, true]);
+  });
+  it('every page gets the calm loop unless it asks for another or for quiet', () => {
+    expect(wanted()).toBe(DEFAULT_TRACK);
+    setTrack('lobby');
+    expect(wanted()).toBe('lobby');
+    setTrack(null);
+    expect(wanted()).toBe('build');
+    setTrack('quiet');
+    expect(wanted()).toBe(null);
+    setTrack(null);
   });
 });

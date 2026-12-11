@@ -9,6 +9,7 @@ import {
 import { answerParty, getParty, joinParty, watchParty } from '../lib/backend';
 import { DEMO_GROUP } from '../lib/groupCode';
 import { sfx } from '../lib/sound';
+import { setTrack } from '../lib/music';
 import { ANSWERS, QUESTION, ordinal, saidText } from './liveText';
 import { GAME } from './reveal';
 import './gallery.css';
@@ -52,6 +53,8 @@ function Player({ code }: { code: string }) {
   };
   const takeRef = useRef(take);
   useEffect(() => { takeRef.current = take; });
+  // No music on the phones: a room full of them would clash with the big screen.
+  useEffect(() => { setTrack('quiet'); return () => setTrack(null); }, []);
 
   useEffect(() => {
     let gone = false;

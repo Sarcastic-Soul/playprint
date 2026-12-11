@@ -13,8 +13,6 @@ import { loadGroupHomes } from './groupHomes';
 import { ANSWERS, QUESTION, ordinal, roundLine, saidText } from './liveText';
 import { GAME } from './reveal';
 import { Qr } from './Qr';
-import { SoundToggle } from './SoundToggle';
-import { MusicToggle } from './MusicToggle';
 import { setTrack } from '../lib/music';
 import './gallery.css';
 import './live.css';
@@ -128,7 +126,7 @@ export default function LiveHost() {
   const everyone = !!v && v.players.length > 0 && v.answered >= v.players.length;
   // Music on the big screen only: a loop in the lobby and at the end, a ticking
   // clock during each round, silence for the reveal.
-  const track = !isHost || !v ? null : v.phase === 'ask' ? 'round' : v.phase === 'reveal' ? null : 'lobby';
+  const track = !isHost || !v ? 'quiet' : v.phase === 'ask' ? 'round' : v.phase === 'reveal' ? 'quiet' : 'lobby';
   const trackKey = v?.phase === 'ask' ? `r${v.round}` : '';
   const trackAt = ROUND_SECONDS - left;
   const trackAtRef = useRef(trackAt);
@@ -187,8 +185,6 @@ export default function LiveHost() {
         <span className="mono">{v.group === 'demo' ? 'Demo group' : `Group ${v.group}`}</span>
         {v.phase !== 'lobby' && v.phase !== 'end' && <span className="mono">Round {v.round} of {v.total}</span>}
         <span className="lh-code mono" aria-label={`Game code ${code.split('').join(' ')}`}>{code}</span>
-        <MusicToggle />
-        <SoundToggle />
       </header>
 
       {v.phase === 'lobby' && (
@@ -197,7 +193,7 @@ export default function LiveHost() {
             <h1 className="display">Join on your phone</h1>
             <Qr text={joinUrl} label={`QR code to join game ${code}`} />
             <p className="lh-url mono">{joinUrl.replace(/^https?:\/\//, '')}</p>
-            <p className="small soft">Or open Playprint, tap "Join a live game" and type <b className="mono">{code}</b>.</p>
+            <p className="small soft">Or open Playprint, tap "Join live" and type <b className="mono">{code}</b>.</p>
           </div>
           <div className="lh-side">
             <h2 className="display"><UsersThree weight="bold" size={30} aria-hidden /> {v.players.length} {v.players.length === 1 ? 'player' : 'players'}</h2>

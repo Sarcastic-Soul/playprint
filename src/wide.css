@@ -5,7 +5,7 @@
   :root { --frame-h: calc(100dvh - 48px); --side: clamp(380px, 34vw, 460px); }
 
   .app {
-    max-width: min(1320px, calc(100% - 64px));
+    max-width: min(1320px, calc(100% - 176px)); /* side margins keep the audio buttons off the frame */
     min-height: var(--frame-h);
   }
 

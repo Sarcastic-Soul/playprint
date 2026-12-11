@@ -1,6 +1,6 @@
 // Small sound effects, made in code with WebAudio (no audio files, nothing
-// to license). Quiet by default, one mute switch for the whole app that is
-// remembered in this browser. The audio context starts on the first sound,
+// to license). Quiet by default, with an on/off switch for the effects that is
+// remembered in this browser (the music has its own switch). The audio context starts on the first sound,
 // which always follows a tap or key press, as browsers require.
 
 const KEY = 'pp-sound';
@@ -23,8 +23,8 @@ export function onMuted(f: (m: boolean) => void): () => void {
   return () => listeners.delete(f);
 }
 
-function audio(): AudioContext | null {
-  if (muted || typeof window === 'undefined') return null;
+function context(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return null;
   if (!ctx) {
@@ -36,10 +36,11 @@ function audio(): AudioContext | null {
   if (ctx.state === 'suspended') void ctx.resume();
   return ctx;
 }
+const audio = () => (muted ? null : context());
 
-/** The shared audio context and master volume, for the music loops (null when muted or unsupported). */
+/** The shared audio context and master volume, for the music loops (null where unsupported). */
 export function audioOut(): { ctx: AudioContext; out: GainNode } | null {
-  const a = audio();
+  const a = context();
   return a && master ? { ctx: a, out: master } : null;
 }
 

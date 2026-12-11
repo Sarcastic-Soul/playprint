@@ -2,6 +2,8 @@
 
 /* ---- big screen: made for a projector, so everything is large ---- */
 .app.live-host { display: grid; grid-template-rows: auto 1fr auto; max-width: none; }
+@media (min-width: 900px) and (min-height: 560px) { .app.live-host { max-width: calc(100% - 176px); } } /* room for the audio buttons */
+@media (max-width: 899px), (max-height: 559px) { .lh-bar { padding-right: 70px; } }
 .lh-bar { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 12px 20px; border-bottom: 4px solid var(--ink); }
 .lh-code { margin-left: auto; background: var(--ink); color: var(--paper); font-size: 26px; letter-spacing: 0.2em; padding: 4px 10px 4px 14px; }
 

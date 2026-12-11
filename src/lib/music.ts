@@ -2,12 +2,12 @@
 // chord loops, no audio files, nothing to license. Three tracks:
 //   lobby  upbeat loop for the live game's big screen while people join
 //   round  a ticking clock for each 20-second round, faster near the end
-//   build  a calm, quiet loop while you build your home
-// The main mute switch silences it too, and it has its own on/off switch.
+//   build  a calm, quiet loop: the default on every other page
+// It has its own on/off switch, separate from the sound effects.
 // Browsers only allow sound after a tap or key press, so it starts then.
 // It stops while the tab is hidden.
 
-import { audioOut, isMuted, onMuted } from './sound';
+import { audioOut } from './sound';
 
 export type Track = 'lobby' | 'round' | 'build';
 
@@ -97,7 +97,7 @@ export const PATTERNS: Record<Track, Pattern> = { lobby: LOBBY, round: ROUND, bu
 
 let off = (() => { try { return localStorage.getItem(KEY) === 'off'; } catch { return false; } })();
 const listeners = new Set<(on: boolean) => void>();
-let want: { track: Track; key: string; elapsed: number } | null = null;
+let want: { track: Track; key: string; elapsed: number } | null = { track: 'build', key: '', elapsed: 0 };
 let playing: {
   track: Track; key: string; bus: GainNode; timer: ReturnType<typeof setInterval>;
   next: number; i: number; start: number;
@@ -116,16 +116,29 @@ export function onMusic(f: (on: boolean) => void): () => void {
   return () => listeners.delete(f);
 }
 
-/** Ask for a track (null for silence). A new key restarts it; elapsed starts it part way in. */
-export function setTrack(track: Track | null, key = '', elapsed = 0): void {
-  want = track ? { track, key, elapsed } : null;
+/** The calm loop that plays on every page that does not ask for another. */
+export const DEFAULT_TRACK: Track = 'build';
+
+/**
+ * Ask for a track. null hands back to the default loop, 'quiet' asks for
+ * silence (a phone in a live game). A new key restarts it; elapsed starts it
+ * part way in.
+ */
+export function setTrack(track: Track | 'quiet' | null, key = '', elapsed = 0): void {
+  want = track === 'quiet' ? null : track ? { track, key, elapsed } : { track: DEFAULT_TRACK, key: '', elapsed: 0 };
   refresh();
 }
+/** What is asked for now (null for silence), for tests. */
+export const wanted = (): Track | null => want?.track ?? null;
+
+/** True when the latest tap is what woke the music up (so that tap should not also turn it off). */
+let wokeAt = -1;
+export const tapStartedMusic = () => Date.now() - wokeAt < 1000;
 
 const hidden = () => typeof document !== 'undefined' && document.hidden;
 
 function refresh(): void {
-  if (!want || off || isMuted() || hidden()) { stop(); return; }
+  if (!want || off || hidden()) { stop(); return; }
   if (playing && playing.track === want.track && playing.key === want.key) return;
   stop();
   start(want.track, want.key, want.elapsed);
@@ -206,11 +219,15 @@ function hit(ctx: AudioContext, bus: GainNode, h: Hit, t: number): void {
   src.stop(t + h.dur + 0.02);
 }
 
-// Keep in step with the mute switch and the tab, and start on the first tap.
+// Keep in step with the tab, and start on the first tap (browsers keep audio
+// silent until then).
 if (typeof window !== 'undefined') {
-  onMuted(() => refresh());
   document.addEventListener('visibilitychange', () => refresh());
-  const wake = () => { if (want && !playing) refresh(); else if (playing) audioOut(); };
+  const wake = () => {
+    const silent = !playing || playing.bus.context.state !== 'running';
+    if (want && !playing) refresh(); else if (playing) audioOut();
+    if (silent && playing && !off) wokeAt = Date.now();
+  };
   window.addEventListener('pointerdown', wake, { passive: true });
   window.addEventListener('keydown', wake);
 }

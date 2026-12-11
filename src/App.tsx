@@ -5,6 +5,7 @@
 // `?host=<code>` a live game's big screen and `?live=<code>` a phone in it.
 import { lazy, Suspense, type ComponentType } from 'react';
 import { Flow } from './app/Flow';
+import { AudioDock } from './app/AudioDock';
 
 const Gallery = lazy(() => import('./app/Gallery'));
 const Stats = lazy(() => import('./app/Stats'));
@@ -33,7 +34,7 @@ function DevPreview({ name }: { name: string }) {
   );
 }
 
-export default function App() {
+function Page() {
   const dev = new URLSearchParams(window.location.search).get('dev');
   if (dev) return <DevPreview name={dev} />;
   if (new URLSearchParams(window.location.search).has('gallery')) {
@@ -79,4 +80,16 @@ export default function App() {
     );
   }
   return <Flow />;
+}
+
+// Every page gets the music and sound switches. Phones in a live game play no
+// music, so they only get the sound switch.
+export default function App() {
+  const live = new URLSearchParams(window.location.search).has('live');
+  return (
+    <>
+      <Page />
+      <AudioDock music={!live} />
+    </>
+  );
 }

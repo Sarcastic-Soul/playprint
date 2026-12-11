@@ -7,7 +7,7 @@
 
 /* Home */
 .home-hero { position: relative; height: min(58dvh, 470px); border-bottom: 4px solid var(--ink); }
-.home-title { position: absolute; top: 18px; left: 16px; font-size: 42px; line-height: 1.02; text-transform: uppercase; pointer-events: none; }
+.home-title { position: absolute; top: 18px; left: 16px; font-size: clamp(30px, 9.4vw, 42px); line-height: 1.02; text-transform: uppercase; pointer-events: none; }
 .home-title span { background: var(--paper); padding: 0 8px 0 6px; margin-left: -6px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .sticker { position: absolute; top: 12px; right: 14px; width: 66px; height: 66px; background: var(--accent); border: 3px solid var(--ink); border-radius: 50%; display: grid; place-items: center; align-content: center; font-size: 26px; line-height: 0.9; transform: rotate(9deg); pointer-events: none; }
 .sticker small { display: block; font: 500 11px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
@@ -22,6 +22,15 @@
 .home-body { padding: 20px 16px 28px; display: grid; gap: 14px; justify-items: start; }
 .home-body .btn { width: calc(100% - 8px); }
 .lede { font-size: 18px; line-height: 1.35; max-width: 34ch; }
+.home-menu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: calc(100% - 8px); margin: 4px; }
+.home-menu > * {
+  display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 78px; padding: 8px 4px;
+  font: 700 16px/1.1 var(--body); color: var(--ink); text-decoration: none; text-align: center;
+  background: var(--paper-3); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); cursor: pointer;
+}
+.home-menu > *:hover { background: var(--paper-2); }
+.home-menu > *:active { transform: translate(3px, 3px); box-shadow: none; }
+.home-menu > *:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 /* Say sliders */
 .sliders { list-style: none; padding: 8px 16px 12px; display: grid; gap: 18px; }
@@ -181,8 +190,5 @@
 .group-field { margin-top: 6px; }
 .group-field input { font-size: 22px; }
 .group-field .small { display: block; margin-top: 4px; }
-.game-top { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
+.game-top { display: flex; align-items: center; gap: 8px; padding-right: 64px; } /* room for the audio buttons */
 .game-top .progress { flex: 1; }
-.sound-btn { display: grid; place-items: center; width: 44px; height: 44px; margin-top: 12px; background: var(--paper); border: 3px solid var(--ink); color: var(--ink); cursor: pointer; }
-.sound-btn[aria-pressed="false"] { opacity: .7; }
-.sound-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

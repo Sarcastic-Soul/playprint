@@ -5,7 +5,6 @@ import { ArrowRight, Eye, LockKey, Play, ChartBar, DeviceMobile, Shuffle, Square
 import { SaidFlip } from './SaidFlip';
 import { cleanGroup } from '../lib/groupCode';
 import { sfx } from '../lib/sound';
-import { SoundToggle } from './SoundToggle';
 import {
   ENGINE_VERSION, SAY_PROMPTS, portraitParams, sayVsPlayPartial, scoreBombSquad, scorePumpIt, scoreRun, scoreSplitPot, scoreStuckLock,
   type RunLog, type SayRatings, type Scores, type Trait,
@@ -120,34 +119,21 @@ export function Flow() {
         </div>
         <div className="home-body">
           {joining && (
-            <p className="join-banner"><UsersThree weight="bold" size={20} aria-hidden /> <span>Joining <b>{joining}</b>. Play, build your home, and it goes on the group page.</span></p>
+            <p className="join-banner"><UsersThree weight="bold" size={20} aria-hidden /> <span>Joining <b>{joining}</b>. Your home goes on the group page.</span></p>
           )}
-          <p className="lede">
-            New class, team or group chat? Skip the bio. Rate yourself, play 4 tiny games, and your play picks your island and leaves a keepsake from each game in your yard. Build the house, send the link, and friends visit to see what your play said about you.
-          </p>
+          <p className="lede">Skip the bio. Play 4 tiny games, get a home that shows how you play, and send friends the link.</p>
           <button className="btn" onClick={() => go({ kind: 'say' })}>
             <Play weight="fill" size={24} aria-hidden /> Play (90 s)
           </button>
-          <button className="link" onClick={() => go({ kind: 'example' })}>
-            <Eye weight="bold" size={18} aria-hidden /> See an example result
-          </button>
-          <a className="link" href="?town">
-            <Shuffle weight="bold" size={18} aria-hidden /> Visit the town
-          </a>
-          <a className="link" href="?g=">
-            <UsersThree weight="bold" size={18} aria-hidden /> Start a group for your class or team
-          </a>
-          <a className="link" href="?live=">
-            <DeviceMobile weight="bold" size={18} aria-hidden /> Join a live game
-          </a>
-          <a className="link" href="?gallery">
-            <SquaresFour weight="bold" size={18} aria-hidden /> See every land, house and item
-          </a>
-          <a className="link" href="?stats">
-            <ChartBar weight="bold" size={18} aria-hidden /> How many homes so far
-          </a>
-          <SoundToggle label />
-          <p className="small soft">The games take 90 seconds; building your home takes as long as you like. For fun and reflection, not a personality test or a diagnosis. No sign-up.</p>
+          <nav className="home-menu" aria-label="More to do">
+            <button type="button" onClick={() => go({ kind: 'example' })}><Eye weight="bold" size={26} aria-hidden />Example</button>
+            <a href="?town"><Shuffle weight="bold" size={26} aria-hidden />Town</a>
+            <a href="?g="><UsersThree weight="bold" size={26} aria-hidden />New group</a>
+            <a href="?live="><DeviceMobile weight="bold" size={26} aria-hidden />Join live</a>
+            <a href="?gallery"><SquaresFour weight="bold" size={26} aria-hidden />Gallery</a>
+            <a href="?stats"><ChartBar weight="bold" size={26} aria-hidden />Stats</a>
+          </nav>
+          <p className="small soft">No sign-up. Just for fun, not a personality test.</p>
         </div>
       </main>
     );
@@ -206,7 +192,6 @@ export function Flow() {
       <main className="app game">
         <div className="game-top">
           {progress}
-          <SoundToggle />
         </div>
         {step.i === 0 && <PumpIt key={seed + 0} seed={seed} onDone={(log) => { setRun((r) => ({ ...r, pumpIt: log })); next(); }} />}
         {step.i === 1 && <BombSquad key={seed + 1} seed={seed} onDone={(log) => { setRun((r) => ({ ...r, bombSquad: log })); next(); }} />}
