@@ -1,6 +1,7 @@
 import { type ClientSchema, a, defineData } from '@aws-amplify/backend';
 import { deleteRun } from '../functions/delete-run/resource';
 import { designRoom } from '../functions/design-room/resource';
+import { liveGame } from '../functions/live-game/resource';
 import { submitRun } from '../functions/submit-run/resource';
 
 // No accounts: anyone can play and share. Runs are only written by the
@@ -48,6 +49,47 @@ const schema = a.schema({
       town: a.string().array(),
     })
     .authorization((allow) => [allow.publicApiKey().to(['get'])]),
+
+  /**
+   * A live game (docs/live-game.md). No generated operations at all: it is
+   * only reached through the party resolvers below, which return PartyView.
+   */
+  Party: a
+    .model({
+      group: a.string(),
+      hostHash: a.string(),
+      phase: a.string(),
+      round: a.integer(),
+      total: a.integer(),
+      question: a.json(),
+      reveal: a.json(),
+      recap: a.json(),
+      players: a.json(),
+      answers: a.json(),
+    })
+    .disableOperations(['queries', 'mutations', 'subscriptions'])
+    .authorization((allow) => [allow.publicApiKey()]),
+
+  /** What everyone may see of a live game (see partyView in src/lib/party.ts). */
+  PartyView: a.customType({
+    code: a.string().required(),
+    group: a.string(),
+    phase: a.string(),
+    round: a.integer(),
+    total: a.integer(),
+    question: a.json(),
+    reveal: a.json(),
+    recap: a.json(),
+    players: a.json(),
+    answered: a.integer(),
+  }),
+
+  OpenPartyResult: a.customType({
+    code: a.string(),
+    /** Secret for hostParty; the host's browser keeps it, the server stores only its hash. */
+    hostKey: a.string(),
+    error: a.string(),
+  }),
 
   SubmitResult: a.customType({
     id: a.string(),
@@ -135,6 +177,64 @@ const schema = a.schema({
     .for([a.ref('stampRun'), a.ref('guessRun')])
     .arguments({ id: a.id().required() })
     .handler(a.handler.custom({ entry: './onStamp.js' }))
+    .authorization((allow) => [allow.publicApiKey()]),
+
+  // ---- the live game: a host's big screen and everyone's phones
+  openParty: a
+    .mutation()
+    .arguments({ group: a.string().required() })
+    .returns(a.ref('OpenPartyResult'))
+    .handler(a.handler.function(liveGame))
+    .authorization((allow) => [allow.publicApiKey()]),
+
+  // The host opens a round, reveals it (scored on the server) or ends the game.
+  hostParty: a
+    .mutation()
+    .arguments({ code: a.string().required(), key: a.string().required(), step: a.json().required() })
+    .returns(a.ref('PartyView'))
+    .handler(a.handler.function(liveGame))
+    .authorization((allow) => [allow.publicApiKey()]),
+
+  // A phone joins with a name made from two fixed word lists (a number).
+  joinParty: a
+    .mutation()
+    .arguments({ code: a.string().required(), pid: a.string().required(), name: a.integer().required() })
+    .returns(a.ref('PartyView'))
+    .handler([
+      a.handler.custom({ dataSource: a.ref('Stats'), entry: './capDay.js' }),
+      a.handler.custom({ dataSource: a.ref('Party'), entry: './joinParty.js' }),
+      a.handler.custom({ entry: './partyView.js' }),
+    ])
+    .authorization((allow) => [allow.publicApiKey()]),
+
+  // A phone answers the open round.
+  answerParty: a
+    .mutation()
+    .arguments({ code: a.string().required(), pid: a.string().required(), round: a.integer().required(), level: a.integer().required() })
+    .returns(a.ref('PartyView'))
+    .handler([
+      a.handler.custom({ dataSource: a.ref('Stats'), entry: './capDay.js' }),
+      a.handler.custom({ dataSource: a.ref('Party'), entry: './answerParty.js' }),
+      a.handler.custom({ entry: './partyView.js' }),
+    ])
+    .authorization((allow) => [allow.publicApiKey()]),
+
+  getParty: a
+    .query()
+    .arguments({ code: a.string().required() })
+    .returns(a.ref('PartyView'))
+    .handler([
+      a.handler.custom({ dataSource: a.ref('Party'), entry: './getParty.js' }),
+      a.handler.custom({ entry: './partyView.js' }),
+    ])
+    .authorization((allow) => [allow.publicApiKey()]),
+
+  // Everyone in a game sees joins, answer counts and the host's steps live.
+  onParty: a
+    .subscription()
+    .for([a.ref('hostParty'), a.ref('joinParty'), a.ref('answerParty')])
+    .arguments({ code: a.string().required() })
+    .handler(a.handler.custom({ entry: './onParty.js' }))
     .authorization((allow) => [allow.publicApiKey()]),
 
   // "Describe your dream room": Bedrock picks things from our catalog only;

@@ -3,6 +3,7 @@
 // if amplify_outputs.json is missing (local dev, tests), calls return null.
 import { groupListId } from './groupCode';
 import { readCrowd, type Crowd } from './crowd';
+import type { PartyPlayer, PartyView, Question, Recap, Reveal } from './party';
 import type { RunLog, RunResult } from '../engine';
 import type { Schema } from '../../amplify/data/resource';
 import type { HomeDesign } from '../home/types';
@@ -268,4 +269,118 @@ export async function designRoom(prompt: string, biome: string, where: AiWhere):
   } catch {
     return { error: 'Could not reach the server' };
   }
+}
+
+// ---- the live game (docs/live-game.md) --------------------------------------
+
+/** A PartyView as it arrives (AWSJSON fields may be encoded), made typed and sorted. */
+export function readParty(d: unknown): PartyView | null {
+  if (!d || typeof d !== 'object') return null;
+  const o = d as Record<string, unknown>;
+  if (typeof o.code !== 'string') return null;
+  const j = <T,>(v: unknown, fallback: T): T => {
+    let x = v;
+    for (let i = 0; i < 2 && typeof x === 'string'; i++) {
+      try { x = JSON.parse(x); } catch { return fallback; }
+    }
+    return (x ?? fallback) as T;
+  };
+  const players = j<PartyPlayer[]>(o.players, []).filter((p) => p && typeof p.k === 'string')
+    .sort((a, b) => b.s - a.s || a.n - b.n);
+  return {
+    code: o.code, group: typeof o.group === 'string' ? o.group : '',
+    phase: (['lobby', 'ask', 'reveal', 'end'] as const).find((p) => p === o.phase) ?? 'lobby',
+    round: Number(o.round) || 0, total: Number(o.total) || 0,
+    question: j<Question | null>(o.question, null), reveal: j<Reveal | null>(o.reveal, null), recap: j<Recap | null>(o.recap, null),
+    players, answered: Number(o.answered) || 0,
+  };
+}
+
+/** Open a live game for a group. The host key is kept in this browser only. */
+export async function openParty(group: string): Promise<{ code: string } | { error: string }> {
+  const c = await client();
+  if (!c) return { error: 'Live games need the backend' };
+  try {
+    const { data, errors } = await c.mutations.openParty({ group });
+    if (errors?.length || !data) return { error: 'Could not start a game. Try again' };
+    if (!data.code || !data.hostKey) return { error: data.error ?? 'Could not start a game' };
+    try { localStorage.setItem(`pp-host-${data.code}`, data.hostKey); } catch { /* private mode: host this tab only */ }
+    hostKeys.set(data.code, data.hostKey);
+    return { code: data.code };
+  } catch {
+    return { error: 'Could not start a game. Try again' };
+  }
+}
+const hostKeys = new Map<string, string>();
+/** The host key for a game this browser opened, or null. */
+export function hostKeyFor(code: string): string | null {
+  try { return hostKeys.get(code) ?? localStorage.getItem(`pp-host-${code}`); } catch { return hostKeys.get(code) ?? null; }
+}
+
+export async function hostParty(code: string, step: object): Promise<PartyView | null> {
+  const c = await client();
+  const key = hostKeyFor(code);
+  if (!c || !key) return null;
+  try {
+    const { data, errors } = await c.mutations.hostParty({ code, key, step: JSON.stringify(step) });
+    return errors?.length ? null : readParty(data);
+  } catch {
+    return null;
+  }
+}
+
+export async function joinParty(code: string, pid: string, name: number): Promise<PartyView | null> {
+  const c = await client();
+  if (!c) return null;
+  try {
+    const { data, errors } = await c.mutations.joinParty({ code, pid, name });
+    return errors?.length ? null : readParty(data);
+  } catch {
+    return null;
+  }
+}
+
+export async function answerParty(code: string, pid: string, round: number, level: number): Promise<PartyView | null> {
+  const c = await client();
+  if (!c) return null;
+  try {
+    const { data, errors } = await c.mutations.answerParty({ code, pid, round, level });
+    return errors?.length ? null : readParty(data);
+  } catch {
+    return null;
+  }
+}
+
+export async function getParty(code: string): Promise<PartyView | null> {
+  const c = await client();
+  if (!c) return null;
+  try {
+    const { data } = await c.queries.getParty({ code });
+    return readParty(data);
+  } catch {
+    return null;
+  }
+}
+
+interface PartyFeed {
+  subscribe(o: { next(d: unknown): void; error(e: unknown): void }): { unsubscribe(): void };
+}
+
+/** Live updates for one game. Returns a function that stops watching. */
+export function watchParty(code: string, onView: (v: PartyView) => void, onError?: () => void): () => void {
+  let stop = false;
+  let sub: { unsubscribe(): void } | null = null;
+  void (async () => {
+    const c = await client();
+    if (!c || stop) return;
+    const feed = c.subscriptions.onParty({ code }) as unknown as PartyFeed;
+    sub = feed.subscribe({
+      next: (d) => { const v = readParty(d); if (v && v.code === code) onView(v); },
+      error: () => onError?.(),
+    });
+  })();
+  return () => {
+    stop = true;
+    sub?.unsubscribe();
+  };
 }

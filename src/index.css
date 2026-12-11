@@ -69,6 +69,7 @@ canvas.pixel { display: block; width: 100%; height: 100%; image-rendering: pixel
 }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn.alt { background: var(--paper-3); }
+a.btn { text-decoration: none; }
 .btn.small { min-height: 48px; font-size: 18px; }
 .btn svg { flex: none; }
 

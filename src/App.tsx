@@ -1,7 +1,8 @@
 // Entry. `?dev=<name>` mounts a single dev preview from src/dev/<name>.tsx
 // (used while building each game or the world on its own). Otherwise the
 // main app flow. `?gallery` shows every land, house and item; `?stats` the
-// anonymous totals; `?town` the homes people listed; `?g=<code>` a group.
+// anonymous totals; `?town` the homes people listed; `?g=<code>` a group;
+// `?host=<code>` a live game's big screen and `?live=<code>` a phone in it.
 import { lazy, Suspense, type ComponentType } from 'react';
 import { Flow } from './app/Flow';
 
@@ -9,6 +10,8 @@ const Gallery = lazy(() => import('./app/Gallery'));
 const Stats = lazy(() => import('./app/Stats'));
 const Town = lazy(() => import('./app/Town'));
 const Group = lazy(() => import('./app/Group'));
+const LiveHost = lazy(() => import('./app/LiveHost'));
+const LivePlay = lazy(() => import('./app/LivePlay'));
 
 const devModules = import.meta.glob<{ default: ComponentType }>('./dev/*.tsx');
 // Created once at module load, never during render.
@@ -44,6 +47,20 @@ export default function App() {
     return (
       <Suspense fallback={null}>
         <Group />
+      </Suspense>
+    );
+  }
+  if (new URLSearchParams(window.location.search).has('host')) {
+    return (
+      <Suspense fallback={null}>
+        <LiveHost />
+      </Suspense>
+    );
+  }
+  if (new URLSearchParams(window.location.search).has('live')) {
+    return (
+      <Suspense fallback={null}>
+        <LivePlay />
       </Suspense>
     );
   }

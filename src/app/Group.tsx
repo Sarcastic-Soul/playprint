@@ -3,25 +3,13 @@
 // they say together (counts only, never who). ?g=demo is a group of the
 // labelled sample players, so the page can be seen working without a group.
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Copy, Play, UsersThree } from '@phosphor-icons/react';
-import { scoreRun } from '../engine';
+import { ArrowLeft, Copy, Play, PresentationChart, UsersThree } from '@phosphor-icons/react';
 import { DEMO_GROUP, cleanGroup } from '../lib/groupCode';
-import { EXAMPLE_CAPTION, EXAMPLE_RUN, exampleHome } from './example';
-import { groupLands, groupLines, surprised, type Member } from './groupSummary';
-import { SAMPLES, sampleHome } from './samples';
+import { demoHomes, loadGroupHomes, type GroupHome } from './groupHomes';
+import { groupLands, groupLines, surprised } from './groupSummary';
 import './gallery.css';
 
-const SHOW = 60;
-
-interface Home extends Member { id: string; href: string; img: string | null; caption: string }
-
-function demoHomes(): Home[] {
-  const all = [true, true, true, true];
-  return [
-    { id: 'example', href: './?example', img: '/samples/example.png', caption: EXAMPLE_CAPTION, sayVsPlay: scoreRun(EXAMPLE_RUN).sayVsPlay, shown: all, biome: exampleHome().biome },
-    ...SAMPLES.map((s) => ({ id: s.slug, href: `./?sample=${s.slug}`, img: `/samples/${s.slug}.png`, caption: s.caption, sayVsPlay: scoreRun(s.run).sayVsPlay, shown: all, biome: sampleHome(s).biome })),
-  ];
-}
+type Home = GroupHome;
 
 export default function Group() {
   const raw = new URLSearchParams(window.location.search).get('g') ?? '';
@@ -29,23 +17,21 @@ export default function Group() {
   const demo = code === DEMO_GROUP;
   const [homes, setHomes] = useState<Home[] | null>(() => (demo ? demoHomes() : null));
   const [copied, setCopied] = useState(false);
-  const hosted = window.location.hostname.endsWith('.amplifyapp.com');
+  const [live, setLive] = useState('');
+  const playLive = async () => {
+    setLive('Starting…');
+    const { openParty } = await import('../lib/backend');
+    const r = await openParty(code!);
+    if ('code' in r) window.location.assign(`./?host=${r.code}`);
+    else setLive(r.error);
+  };
 
   useEffect(() => {
     if (!code || demo) return;
     let gone = false;
-    void (async () => {
-      const { getGroup, loadRun } = await import('../lib/backend');
-      const ids = (await getGroup(code)).slice(0, SHOW);
-      const runs = await Promise.all(ids.map((id) => loadRun(id)));
-      if (gone) return;
-      setHomes(runs.flatMap((r) => (r && r.home ? [{
-        id: r.id, href: `./?w=${r.id}`, img: hosted ? `/h/${r.id}.png` : null, caption: r.caption,
-        sayVsPlay: r.result.sayVsPlay, shown: r.shown, biome: r.home.biome,
-      }] : [])));
-    })();
+    void loadGroupHomes(code).then((h) => { if (!gone) setHomes(h); });
     return () => { gone = true; };
-  }, [code, demo, hosted]);
+  }, [code, demo]);
 
   const lines = useMemo(() => (homes ? groupLines(homes) : []), [homes]);
   if (!code) return <StartGroup bad={raw.length > 0} />;
@@ -74,7 +60,13 @@ export default function Group() {
           {!demo && <a className="btn" href={`./?join=${code}`}><Play weight="fill" size={20} aria-hidden /> Add your home</a>}
           {!demo && <button className="btn alt" onClick={copy}><Copy weight="bold" size={20} aria-hidden /> {copied ? 'Link copied' : 'Copy the group link'}</button>}
           {demo && <a className="btn" href="./?g="><UsersThree weight="bold" size={20} aria-hidden /> Start your own group</a>}
+          {!!homes?.length && (
+            <button className="btn alt" onClick={playLive} disabled={live === 'Starting…'}>
+              <PresentationChart weight="bold" size={20} aria-hidden /> Play live with the room
+            </button>
+          )}
         </div>
+        {!!homes?.length && <p className="small soft">{live || 'Put this on a big screen. Everyone joins on their phone and guesses how each home really played.'}</p>}
       </header>
 
       {homes === null && <p className="soft">Loading…</p>}

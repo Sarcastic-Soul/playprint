@@ -13,11 +13,12 @@ import { checkPreview } from './functions/check-preview/resource';
 import { data } from './data/resource';
 import { deleteRun } from './functions/delete-run/resource';
 import { designRoom } from './functions/design-room/resource';
+import { liveGame } from './functions/live-game/resource';
 import { runStats } from './functions/run-stats/resource';
 import { sharePage } from './functions/share-page/resource';
 import { submitRun } from './functions/submit-run/resource';
 
-const backend = defineBackend({ data, submitRun, designRoom, sharePage, runStats, deleteRun, checkPreview });
+const backend = defineBackend({ data, submitRun, designRoom, sharePage, runStats, deleteRun, checkPreview, liveGame });
 
 // Every function lives in the data stack (resourceGroupName 'data'), so
 // tables, the bucket and functions can reference each other without
@@ -107,6 +108,15 @@ backend.deleteRun.addEnvironment('RUN_TABLE_NAME', runTable.tableName);
 backend.deleteRun.addEnvironment('STATS_TABLE_NAME', statsTable.tableName);
 backend.deleteRun.addEnvironment('SHARE_BUCKET', shareBucket.bucketName);
 
+// ---- live-game: opens games and runs the host's steps; games expire after 12 hours
+const partyTable = backend.data.resources.tables['Party'];
+backend.data.resources.cfnResources.amplifyDynamoDbTables['Party'].timeToLiveAttribute = { attributeName: 'ttl', enabled: true };
+partyTable.grantReadWriteData(backend.liveGame.resources.lambda);
+statsTable.grantWriteData(backend.liveGame.resources.lambda);
+backend.liveGame.addEnvironment('PARTY_TABLE_NAME', partyTable.tableName);
+backend.liveGame.addEnvironment('STATS_TABLE_NAME', statsTable.tableName);
+backend.liveGame.addEnvironment('LIMIT_SALT', limitSalt);
+
 // ---- design-room: Amazon Bedrock (Nova Lite), plus the daily cap counter
 statsTable.grantWriteData(backend.designRoom.resources.lambda);
 backend.designRoom.addEnvironment('STATS_TABLE_NAME', statsTable.tableName);
@@ -119,6 +129,7 @@ backend.designRoom.resources.lambda.addToRolePolicy(new PolicyStatement({
 const fns = {
   'submit-run': backend.submitRun, 'design-room': backend.designRoom, 'share-page': backend.sharePage,
   'run-stats': backend.runStats, 'delete-run': backend.deleteRun, 'check-preview': backend.checkPreview,
+  'live-game': backend.liveGame,
 };
 const appsync = (metricName: string) => new Metric({
   namespace: 'AWS/AppSync', metricName, label: metricName, statistic: 'Sum', period: Duration.hours(1),

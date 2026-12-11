@@ -3,7 +3,8 @@
 // table and DynamoDB deletes them after two days (TTL).
 import { util } from '@aws-appsync/utils';
 
-const MAX = 3000;
+/** Daily ceiling per operation (answers come 8 a game per player, so more of those). */
+const MAX = { stampRun: 3000, guessRun: 3000, joinParty: 3000, answerParty: 20000 };
 
 export function request(ctx) {
   const day = util.time.nowISO8601().slice(0, 10);
@@ -18,7 +19,7 @@ export function request(ctx) {
     condition: {
       expression: 'attribute_not_exists(#u) OR #u < :max',
       expressionNames: { '#u': 'uses' },
-      expressionValues: util.dynamodb.toMapValues({ ':max': MAX }),
+      expressionValues: util.dynamodb.toMapValues({ ':max': MAX[ctx.info.fieldName] || 3000 }),
     },
   };
 }

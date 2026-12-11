@@ -1,7 +1,7 @@
 // The whole ~90 s flow: home -> notice + Say sliders -> 4 games, each
 // followed by a card where the world grows -> finish and share.
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Eye, LockKey, Play, ChartBar, Shuffle, SquaresFour, UsersThree } from '@phosphor-icons/react';
+import { ArrowRight, Eye, LockKey, Play, ChartBar, DeviceMobile, Shuffle, SquaresFour, UsersThree } from '@phosphor-icons/react';
 import { SaidFlip } from './SaidFlip';
 import { cleanGroup } from '../lib/groupCode';
 import { sfx } from '../lib/sound';
@@ -136,6 +136,9 @@ export function Flow() {
           </a>
           <a className="link" href="?g=">
             <UsersThree weight="bold" size={18} aria-hidden /> Start a group for your class or team
+          </a>
+          <a className="link" href="?live=">
+            <DeviceMobile weight="bold" size={18} aria-hidden /> Join a live game
           </a>
           <a className="link" href="?gallery">
             <SquaresFour weight="bold" size={18} aria-hidden /> See every land, house and item
