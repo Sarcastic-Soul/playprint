@@ -37,6 +37,12 @@ function audio(): AudioContext | null {
   return ctx;
 }
 
+/** The shared audio context and master volume, for the music loops (null when muted or unsupported). */
+export function audioOut(): { ctx: AudioContext; out: GainNode } | null {
+  const a = audio();
+  return a && master ? { ctx: a, out: master } : null;
+}
+
 /** One note: a quick attack, then a fall to silence. Optional pitch slide. */
 function tone(freq: number, dur: number, { type = 'square' as OscillatorType, vol = 1, at = 0, to }: { type?: OscillatorType; vol?: number; at?: number; to?: number } = {}): void {
   const a = audio();

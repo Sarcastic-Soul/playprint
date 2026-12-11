@@ -14,6 +14,8 @@ import { ANSWERS, QUESTION, ordinal, roundLine, saidText } from './liveText';
 import { GAME } from './reveal';
 import { Qr } from './Qr';
 import { SoundToggle } from './SoundToggle';
+import { MusicToggle } from './MusicToggle';
+import { setTrack } from '../lib/music';
 import './gallery.css';
 import './live.css';
 
@@ -124,6 +126,16 @@ export default function LiveHost() {
 
   // reveal on its own when time is up, or when everyone has answered
   const everyone = !!v && v.players.length > 0 && v.answered >= v.players.length;
+  // Music on the big screen only: a loop in the lobby and at the end, a ticking
+  // clock during each round, silence for the reveal.
+  const track = !isHost || !v ? null : v.phase === 'ask' ? 'round' : v.phase === 'reveal' ? null : 'lobby';
+  const trackKey = v?.phase === 'ask' ? `r${v.round}` : '';
+  const trackAt = ROUND_SECONDS - left;
+  const trackAtRef = useRef(trackAt);
+  useEffect(() => { trackAtRef.current = trackAt; });
+  useEffect(() => { setTrack(track, trackKey, trackAtRef.current); }, [track, trackKey]);
+  useEffect(() => () => setTrack(null), []);
+
   const due = isHost && v?.phase === 'ask' && askedAt?.round === v.round && (left <= 0 || everyone) ? v.round : 0;
   const revealRef = useRef(reveal);
   useEffect(() => { revealRef.current = reveal; });
@@ -175,6 +187,7 @@ export default function LiveHost() {
         <span className="mono">{v.group === 'demo' ? 'Demo group' : `Group ${v.group}`}</span>
         {v.phase !== 'lobby' && v.phase !== 'end' && <span className="mono">Round {v.round} of {v.total}</span>}
         <span className="lh-code mono" aria-label={`Game code ${code.split('').join(' ')}`}>{code}</span>
+        <MusicToggle />
         <SoundToggle />
       </header>
 
