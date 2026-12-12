@@ -10,7 +10,9 @@
 - **Try it in 10 seconds:** [the example home](https://main.dcm7xr6mh0a1c.amplifyapp.com/?example), [the town](https://main.dcm7xr6mh0a1c.amplifyapp.com/?town), [a demo group](https://main.dcm7xr6mh0a1c.amplifyapp.com/?g=demo) (press **Play live with the room** for the live game), [every land, house and keepsake](https://main.dcm7xr6mh0a1c.amplifyapp.com/?gallery)
 - **Category:** Personal Expression (AWS Amplify Your Ideas competition)
 
-![Start page: introduce yourself with a home](docs/img/start.png)
+[![Watch the 2-minute demo video on YouTube](docs/img/video.jpg)](https://youtu.be/QSH2X6MwTNg)
+
+*Click the picture to watch the 2:22 demo video.*
 
 ## Who it is for
 

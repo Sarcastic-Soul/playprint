@@ -1,6 +1,6 @@
 # Built with the AWS Amplify skill (AWS Agent Toolkit)
 
-Playprint's backend was built by an AI coding agent with the **AWS Amplify skill** from the AWS Agent Toolkit installed. Later the official `aws-amplify` plugin from the AWS Agent Toolkit ([awslabs/agent-plugins](https://github.com/awslabs/agent-plugins), version 2.0.0) reviewed the finished backend against its Gen 2 guidance; the one gap it found (a salt passed as a plain environment variable) was then moved to `secret()`. The skill is a `SKILL.md` plus reference files (`data-backend.md`, `functions-and-api.md`, `geo-pubsub-cdk.md`, `ai.md`, `deployment.md`, ...) that the agent loads before writing Amplify Gen2 code.
+Playprint's backend was built by an AI coding agent with the **AWS Amplify skill** from the AWS Agent Toolkit installed. Later the official `aws-amplify` plugin from the AWS Agent Toolkit ([awslabs/agent-plugins](https://github.com/awslabs/agent-plugins), version 2.0.0) reviewed the finished backend against its Gen 2 guidance; it listed three small differences, and the main one (a salt passed as a plain environment variable) was then moved to `secret()`. The skill is a `SKILL.md` plus reference files (`data-backend.md`, `functions-and-api.md`, `geo-pubsub-cdk.md`, `ai.md`, `deployment.md`, ...) that the agent loads before writing Amplify Gen2 code.
 
 Where the skill's guidance shows up in this repo:
 
@@ -19,6 +19,6 @@ Where the skill's guidance shows up in this repo:
 
 ## Proof
 
-The official `aws-amplify` skill (AWS Agent Toolkit plugin) loaded in Claude Code and reviewing Playprint's backend against its Gen 2 guidance. The one gap it found, `LIMIT_SALT` as a plain environment variable, was fixed in the next commit (`secret('LIMIT_SALT')`).
+The official `aws-amplify` skill (AWS Agent Toolkit plugin) loaded in Claude Code and reviewing Playprint's backend against its Gen 2 guidance. Its main finding, `LIMIT_SALT` as a plain environment variable, was fixed in the next commit (`secret('LIMIT_SALT')`).
 
 ![The aws-amplify skill from the AWS Agent Toolkit, loaded and reviewing Playprint's backend](img/amplify-skill-review.png)
