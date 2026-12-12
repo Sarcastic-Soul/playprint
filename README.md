@@ -5,6 +5,7 @@
 [![CI](https://github.com/Sarcastic-Soul/playprint/actions/workflows/ci.yml/badge.svg)](https://github.com/Sarcastic-Soul/playprint/actions/workflows/ci.yml)
 
 - **Live app:** https://main.dcm7xr6mh0a1c.amplifyapp.com
+- **Demo video (2:22):** https://youtu.be/QSH2X6MwTNg
 - **Try it in 10 seconds:** [the example home](https://main.dcm7xr6mh0a1c.amplifyapp.com/?example), [the town](https://main.dcm7xr6mh0a1c.amplifyapp.com/?town), [a demo group](https://main.dcm7xr6mh0a1c.amplifyapp.com/?g=demo) (press **Play live with the room** for the live game), [every land, house and keepsake](https://main.dcm7xr6mh0a1c.amplifyapp.com/?gallery)
 - **Category:** Personal Expression (AWS Amplify Your Ideas competition)
 
