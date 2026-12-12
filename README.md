@@ -6,6 +6,7 @@
 
 - **Live app:** https://main.dcm7xr6mh0a1c.amplifyapp.com
 - **Demo video (2:22):** https://youtu.be/QSH2X6MwTNg
+- **Article (AWS Builder Center):** [Building Playprint](https://builder.aws.com/project/3NMXSbhuKgzukeS0lM885rsGeYw/building-playprint-a-90-second-game-that-turns-how-you-play-into-a-home-you-can-share-on-aws-amplify-gen-2)
 - **Try it in 10 seconds:** [the example home](https://main.dcm7xr6mh0a1c.amplifyapp.com/?example), [the town](https://main.dcm7xr6mh0a1c.amplifyapp.com/?town), [a demo group](https://main.dcm7xr6mh0a1c.amplifyapp.com/?g=demo) (press **Play live with the room** for the live game), [every land, house and keepsake](https://main.dcm7xr6mh0a1c.amplifyapp.com/?gallery)
 - **Category:** Personal Expression (AWS Amplify Your Ideas competition)
 
